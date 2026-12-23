@@ -8431,9 +8431,24 @@ function acExport(){
 //  - 재배정 규칙(2026-12-23 결정): 가맹점 1,000개 이상 TM 제외 / 사업부는 지정돼 있으면 유지 / 중부는 기준(기본 5개) 미만 → 성장추진팀, 그 이상 → FC1~3팀 랜덤
 //    / 남부는 지정된 팀 유지 / 추가상담·보류로 진행 중인 건은 기존 담당 유지 / 본점 소재지: 서울·경기·인천·강원·제주 = 중부, 충청·전라 = 서부팀, 경상 = 동부팀
 var V2 = { start:'', priority:[], small:5 }
-const V2_MEGA = 1000, V2_PROMISING = 30
-// 성장추진팀 기준: 가맹점 수가 이 값 미만이면 성장추진팀 (기본 5 · 재배정 칸에서 바꿀 수 있음)
+const V2_MEGA = 501, V2_PROMISING = 30        // 매장 501개 이상은 TM 대상 제외
+const V2_T1 = 30, V2_T2 = 200, V2_T3 = 500        // 1순위 ~30 · 2순위 ~200 · 3순위 ~500
+// 성장추진팀 기준: 매장 수가 1개 이상 이 값 이하이면 성장추진팀 몫 (기본 5 · 재배정 칸에서 바꿀 수 있음)
 function v2Small(){ const n = Math.round(+V2.small); return n >= 1 && n <= 999 ? n : 5 }
+// 순위: 'S' = 성장추진팀 몫(1~5개) · 1 = 6~30개 · 2 = 31~200개 · 3 = 201~500개 · 0 = TM 제외(0개 또는 501개 이상)
+function v2Tier(n){ n = +n || 0; return n < 1 || n >= V2_MEGA ? 0 : n <= v2Small() ? 'S' : n <= V2_T1 ? 1 : n <= V2_T2 ? 2 : 3 }
+function v2TierName(t){ return t === 'S' ? '성장추진팀 몫 (1~' + v2Small() + '개)' : t === 1 ? '1순위' : t === 2 ? '2순위' : t === 3 ? '3순위' : 'TM 제외' }
+// 레이더 매장 수(정보공개서 브랜드명으로 인허가 매장을 센 값). 같은 이름이 여럿이면 큰 값
+function v2StoreMap(){ const m = {}; if(typeof RD !== 'undefined' && RD.loaded) RD.rows.forEach(function(b){ if(b._nofr) return; const k = v2Norm(b.name); if(k) m[k] = Math.max(m[k] || 0, +b.stores || 0) }); return m }
+// 순위 판정에 쓰는 매장 수: 레이더 값이 기준. 다만 레이더에 없거나 0곳이면 업체 DB 가맹점수를 쓰고,
+// 업체 DB 가맹점수(30곳 이상)의 절반에도 못 미치면 상호 예외가 등록되기 전까지 업체 DB 값을 씀
+function v2Stores(r, map){
+  const db = +r.branches || 0, rd = map ? map[v2Norm(r.name)] : undefined
+  if(rd == null) return { n: db, src: 'none' }
+  if(rd === 0 && db > 0) return { n: db, src: 'zero' }
+  if(db >= 30 && rd < db * 0.5) return { n: db, src: 'gap' }
+  return { n: rd, src: 'rd' }
+}
 function v2On(ds){ return !!(V2 && V2.start && (ds || pvToday()) >= V2.start) }
 // 배정 순환 시작 기준(그날 제외): 2.0 시작일 전날과 기존 기준 중 늦은 쪽
 function v2StartExcl(base){
@@ -8474,52 +8489,60 @@ function v2Rng(seed){ let s = seed >>> 0; return function(){ s = (s * 1664525 + 
 function v2Shuffle(a, rnd){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t } return a }
 
 // 재배정안 계산 (DB는 건드리지 않음)
+//  · 이미 담당자가 있는 업체는 그 담당자(사람 이름) 그대로. TM 기록은 브랜드명으로 이어짐
+//  · 단, 성장추진팀 구성원이 맡고 있던 6개 이상 업체는 FC팀으로 랜덤 배정
+//  · 담당자가 없는 업체: 중부 1~5개 → 성장추진팀, 6개 이상 → FC팀 랜덤 / 남부 → 본점 소재지로 서부(충청·세종·전라) · 동부(경상)
+//  · 매장 0개와 501개 이상은 TM 대상에서 제외
 function v2Plan(){
-  const T = v2Teams(), rnd = v2Rng(20270104), plan = { rows:[], stat:{ mega:0, excluded:0, keep:0, nodiv:0, noteam:0, nomember:0, assigned:0, total:CACHE.db.length }, team:{}, ma:{}, promising:v2Promising(), T:T, err:'' }
+  const T = v2Teams(), rnd = v2Rng(20270104), smap = v2StoreMap()
+  const plan = { rows:[], stat:{ mega:0, zero:0, excluded:0, keep:0, growOut:0, nodiv:0, noteam:0, nomember:0, assigned:0, srcNone:0, srcZero:0, srcGap:0, total:CACHE.db.length }, tier:{ S:0, 1:0, 2:0, 3:0 }, team:{}, ma:{}, promising:v2Promising(), T:T, err:'' }
   if(!T.j || !T.n || !T.grow || T.fc.length < 1 || !T.east || !T.west){ plan.err = '조직에서 중부(성장추진팀·FC팀)·남부(동부팀·서부팀)를 찾지 못했습니다. 인력관리의 팀 이름을 확인하세요.'; return plan }
-  const last = {}   // 담당자|업체 → 마지막 상담 결과
-  CACHE.logs.slice().sort(function(a, b){ return (a.log_date + (a.created_at || '')) < (b.log_date + (b.created_at || '')) ? -1 : 1 }).forEach(function(l){ last[l.ma_name + '|' + l.company] = l.consult_result })
   const prio = {}; plan.promising.forEach(function(p, i){ if(p.row) prio[p.row.name] = V2_PROMISING - i })
-  const pool = {}   // 팀 id → 배정할 업체
+  const pool = {}, kept = {}   // 팀 id → 새로 배정할 업체 / 담당자 → 그대로 맡는 건수
   const valid = {}; [T.grow, T.east, T.west].concat(T.fc).forEach(function(t){ valid[t.id] = t; pool[t.id] = [] })
-  const fcQueue = []
+  const fcQueue = [], active = function(m){ return !!m && (typeof isActiveMa !== 'function' || isActiveMa(m)) }
   CACHE.db.forEach(function(r){
     const was = { division:r.division || '', region:r.region || '', assign1:r.assign1 || '', is_target:r.is_target !== false }
-    const now = Object.assign({}, was), x = { r:r, was:was, now:now, tag:'' }
+    const now = Object.assign({}, was), st = v2Stores(r, smap), x = { r:r, was:was, now:now, tag:'', n:st.n, src:st.src, tier:v2Tier(st.n) }
     plan.rows.push(x)
-    const stores = r.branches || 0
-    if(stores >= V2_MEGA){ now.is_target = false; now.assign1 = ''; x.tag = 'mega'; plan.stat.mega++; return }
+    if(st.n >= V2_MEGA){ now.is_target = false; now.assign1 = ''; x.tag = 'mega'; plan.stat.mega++; return }
     if(!was.is_target){ x.tag = 'excluded'; plan.stat.excluded++; return }
-    if(was.assign1 && (last[was.assign1 + '|' + r.name] === '추가상담' || last[was.assign1 + '|' + r.name] === '보류') && typeof isActiveMa === 'function' && isActiveMa(was.assign1)){ x.tag = 'keep'; plan.stat.keep++; return }
+    if(st.n < 1){ now.is_target = false; now.assign1 = ''; x.tag = 'zero'; plan.stat.zero++; return }
+    if(st.src === 'none') plan.stat.srcNone++; else if(st.src === 'zero') plan.stat.srcZero++; else if(st.src === 'gap') plan.stat.srcGap++
+    plan.tier[x.tier]++
+    const inGrow = active(was.assign1) && maTeam(was.assign1) === T.grow.id
+    if(active(was.assign1) && !(inGrow && x.tier !== 'S')){ x.tag = 'keep'; plan.stat.keep++; kept[was.assign1] = (kept[was.assign1] || 0) + 1; return }
+    if(inGrow){ x.fromGrow = true; plan.stat.growOut++; now.division = now.division || T.j.name; fcQueue.push(x); return }
     let div = /중부/.test(was.division) ? '중부' : /남부/.test(was.division) ? '남부' : ''
     const geo = v2Region(r.hq_sido)
     if(!div && geo){ div = geo.div; now.division = div }
     if(!div){ now.assign1 = ''; x.tag = 'nodiv'; plan.stat.nodiv++; return }
     if(div === '중부'){
-      if(stores < v2Small()){ now.region = T.grow.id; pool[T.grow.id].push(x) }
+      if(x.tier === 'S'){ now.region = T.grow.id; pool[T.grow.id].push(x) }
       else fcQueue.push(x)
     } else {
-      const tid = valid[was.region] && (was.region === T.east.id || was.region === T.west.id) ? was.region : (geo && geo.div === '남부' ? (geo.team === 'east' ? T.east.id : T.west.id) : '')
+      const tid = geo && geo.div === '남부' ? (geo.team === 'east' ? T.east.id : T.west.id) : (was.region === T.east.id || was.region === T.west.id ? was.region : '')
       if(!tid){ now.assign1 = ''; x.tag = 'noteam'; plan.stat.noteam++; return }
       now.region = tid; pool[tid].push(x)
     }
   })
   // 묶음: 같은 상호(본사)의 영업표지는 한 팀·한 담당자에게
   const groups = function(list){ const g = {}, out = []; list.forEach(function(x){ const k = (x.r.brand_name || '').trim() || ('#' + x.r.id); if(!g[k]){ g[k] = []; out.push(g[k]) } g[k].push(x) }); return out }
-  // 중부 10개 이상 → FC팀 랜덤(건수 균형)
-  const fcN = T.fc.map(function(){ return 0 })
+  const mems = function(tid){ return (teamMembers(tid) || []).filter(function(m){ return active(m) }) }
+  // 중부 6개 이상(담당 없음 + 성장추진팀이 맡던 곳) → FC팀 랜덤. 이미 맡고 있는 건수까지 합쳐 팀 간 건수를 고르게
+  const fcN = T.fc.map(function(t){ return mems(t.id).reduce(function(a, m){ return a + (kept[m] || 0) }, 0) })
   v2Shuffle(groups(fcQueue), rnd).forEach(function(g){ let k = 0; for(let i = 1; i < fcN.length; i++) if(fcN[i] < fcN[k]) k = i; fcN[k] += g.length; g.forEach(function(x){ x.now.region = T.fc[k].id; pool[T.fc[k].id].push(x) }) })
-  // 팀 안에서 구성원 배정: 유망 브랜드 묶음 먼저, 나머지는 섞어서 건수가 적은 사람부터
+  // 팀 안에서 구성원 배정: 유망 브랜드 묶음 먼저, 나머지는 섞어서 (이미 맡은 건수 포함) 건수가 적은 사람부터
   Object.keys(pool).forEach(function(tid){
-    const mem = (teamMembers(tid) || []).filter(function(m){ return isActiveMa(m) }), cnt = mem.map(function(){ return 0 })
-    plan.team[tid] = { name:valid[tid].name, n:pool[tid].length, members:mem.length }
+    const mem = mems(tid), cnt = mem.map(function(m){ return kept[m] || 0 }), add = mem.map(function(){ return 0 })
+    plan.team[tid] = { name:valid[tid].name, n:pool[tid].length, members:mem.length, keep:cnt.reduce(function(a, c){ return a + c }, 0) }
     if(!mem.length){ pool[tid].forEach(function(x){ x.now.assign1 = ''; x.tag = 'nomember'; plan.stat.nomember++ }); return }
     const gs = v2Shuffle(groups(pool[tid]), rnd), gp = function(g){ return Math.max.apply(null, g.map(function(x){ return prio[x.r.name] || 0 })) }
     gs.sort(function(a, b){ return gp(b) - gp(a) })
-    gs.forEach(function(g){ let k = 0; for(let i = 1; i < cnt.length; i++) if(cnt[i] < cnt[k]) k = i; cnt[k] += g.length; g.forEach(function(x){ x.now.assign1 = mem[k]; x.tag = 'assigned'; plan.stat.assigned++ }) })
-    mem.forEach(function(m, i){ plan.ma[m] = { team:valid[tid].name, n:cnt[i] } })
+    gs.forEach(function(g){ let k = 0; for(let i = 1; i < cnt.length; i++) if(cnt[i] < cnt[k]) k = i; cnt[k] += g.length; add[k] += g.length; g.forEach(function(x){ x.now.assign1 = mem[k]; x.tag = 'assigned'; plan.stat.assigned++ }) })
+    mem.forEach(function(m, i){ plan.ma[m] = { team:valid[tid].name, n:add[i], keep:kept[m] || 0 } })
   })
-  plan.rows.forEach(function(x){ if(x.tag === 'keep' && x.was.assign1) (plan.ma[x.was.assign1] = plan.ma[x.was.assign1] || { team:teamName(maTeam(x.was.assign1) || ''), n:0 }).keep = ((plan.ma[x.was.assign1].keep) || 0) + 1 })
+  Object.keys(kept).forEach(function(m){ if(!plan.ma[m]) plan.ma[m] = { team:teamName(maTeam(m) || ''), n:0, keep:kept[m] } })
   plan.changes = plan.rows.filter(function(x){ return x.was.division !== x.now.division || x.was.region !== x.now.region || x.was.assign1 !== x.now.assign1 || x.was.is_target !== x.now.is_target })
   return plan
 }
@@ -8534,8 +8557,8 @@ function v2Panel(){
     + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="hm-lbl" for="v2-start" style="margin:0">2.0 시작일</label><input class="hm-in" type="date" id="v2-start" style="width:180px" value="' + hmE(V2.start || '') + '">'
     + '<button type="button" class="hm-btn sm" onclick="v2SaveStart()">저장</button>' + (V2.start ? '<button type="button" class="hm-btn o sm" onclick="v2SaveStart(true)">설정 해제</button>' : '')
     + '<span class="hm-sub">우선 배정(유망 브랜드) ' + ((V2.priority || []).length) + '곳 지정됨</span></div></div>'
-    + '<div class="hm-card"><div class="hm-sb"><div><div class="hm-t">2.0 재배정</div><div class="hm-sub">규칙: 가맹점 ' + V2_MEGA.toLocaleString() + '개 이상 TM 제외 · 사업부는 지정돼 있으면 유지 · 중부 ' + v2Small() + '개 미만 → 성장추진팀, 그 이상 → FC팀 랜덤 · 남부는 지정된 팀 유지 · 추가상담·보류 진행 건은 기존 담당 유지 · 유망 브랜드 우선</div></div>'
-    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0"><label class="hm-lbl" for="v2-small" style="margin:0">성장추진팀 기준: 가맹점</label><input class="hm-in" type="number" id="v2-small" min="1" max="999" step="1" inputmode="numeric" style="width:84px" value="' + v2Small() + '"><span class="hm-sub">개 미만</span><button type="button" class="hm-btn sm" onclick="v2Preview()">미리 보기</button></div></div><div id="v2-out"><div class="hm-sub" style="font-size:13px">미리 보기를 누르면 바뀔 내용을 계산해 보여 줍니다. 이 단계에서는 아무것도 바뀌지 않습니다.</div></div></div></div>'
+    + '<div class="hm-card"><div class="hm-sb"><div><div class="hm-t">2.0 재배정</div><div class="hm-sub">규칙: 이미 담당자가 있는 업체는 그대로(기록은 브랜드명으로 이어짐) · 성장추진팀이 맡던 ' + (v2Small() + 1) + '개 이상 업체는 FC팀으로 랜덤 · 담당 없는 업체는 중부 1~' + v2Small() + '개 → 성장추진팀, 그 이상 → FC팀 랜덤, 남부는 본점 소재지로 서부(충청·세종·전라)·동부(경상) · 매장 0개와 ' + V2_MEGA.toLocaleString() + '개 이상은 TM 제외 · 순위: 1순위 ' + (v2Small() + 1) + '~' + V2_T1 + ' / 2순위 ' + (V2_T1 + 1) + '~' + V2_T2 + ' / 3순위 ' + (V2_T2 + 1) + '~' + V2_T3 + '</div></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0"><label class="hm-lbl" for="v2-small" style="margin:0">성장추진팀 기준: 가맹점</label><input class="hm-in" type="number" id="v2-small" min="1" max="999" step="1" inputmode="numeric" style="width:84px" value="' + v2Small() + '"><span class="hm-sub">개 이하</span><button type="button" class="hm-btn sm" onclick="v2Preview()">미리 보기</button></div></div><div id="v2-out"><div class="hm-sub" style="font-size:13px">미리 보기를 누르면 바뀔 내용을 계산해 보여 줍니다. 이 단계에서는 아무것도 바뀌지 않습니다.</div></div></div></div>'
 }
 async function v2SaveStart(clear){
   if(!isAdmin()) return
@@ -8557,15 +8580,17 @@ async function v2Preview(){
   if(!RD.loaded){ try{ await rdLoad() }catch(e){} }
   const p = V2._plan = v2Plan(), s = p.stat
   if(p.err){ out.innerHTML = '<div class="hm-warn r"><b>계산할 수 없음</b>' + hmE(p.err) + '</div>'; return }
-  const tr = function(t){ const x = p.team[t.id] || { n:0, members:0 }; return '<tr><td>' + hmE(t.name) + '</td><td class="num">' + x.n.toLocaleString() + '</td><td class="num">' + x.members + '</td><td class="num">' + (x.members ? Math.round(x.n / x.members).toLocaleString() : '–') + '</td></tr>' }
+  const tr = function(t){ const x = p.team[t.id] || { n:0, members:0, keep:0 }; return '<tr><td>' + hmE(t.name) + '</td><td class="num">' + x.n.toLocaleString() + '</td><td class="num">' + (x.keep || 0).toLocaleString() + '</td><td class="num">' + x.members + '</td><td class="num">' + (x.members ? Math.round((x.n + (x.keep || 0)) / x.members).toLocaleString() : '–') + '</td></tr>' }
   const teams = [p.T.grow].concat(p.T.fc, [p.T.west, p.T.east])
   const pm = p.promising, pmIn = pm.filter(function(x){ return x.row })
-  const who = function(x){ const y = x.row && p.rows.filter(function(z){ return z.r === x.row })[0]; return !x.row ? '업체 DB에 없음' : y.tag === 'assigned' || y.tag === 'keep' ? (y.now.assign1 || '–') : ({ excluded:'TM 제외 상태', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', mega:'초대형 제외' })[y.tag] || '–' }
+  const who = function(x){ const y = x.row && p.rows.filter(function(z){ return z.r === x.row })[0]; return !x.row ? '업체 DB에 없음' : y.tag === 'assigned' || y.tag === 'keep' ? (y.now.assign1 || '–') : ({ excluded:'TM 제외 상태', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', mega:V2_MEGA + '개 이상 제외', zero:'매장 0개 제외' })[y.tag] || '–' }
   out.innerHTML = '<div class="hm-bf-tiles">'
-    + [['바뀌는 업체', p.changes.length, '전체 ' + s.total.toLocaleString() + '곳 중'], ['새로 배정', s.assigned, '구성원 ' + Object.keys(p.ma).length + '명'], ['기존 담당 유지', s.keep, '추가상담·보류 진행 건'], ['초대형 제외', s.mega, '가맹점 ' + V2_MEGA.toLocaleString() + '개 이상'], ['배정 못 함', s.nodiv + s.noteam + s.nomember, '사업부 미지정 ' + s.nodiv + ' · 팀 미지정 ' + s.noteam + ' · 구성원 없음 ' + s.nomember]]
+    + [['바뀌는 업체', p.changes.length, '전체 ' + s.total.toLocaleString() + '곳 중'], ['새로 배정', s.assigned, '구성원 ' + Object.keys(p.ma).length + '명'], ['기존 담당 유지', s.keep, '담당자 그대로'], ['TM 제외', s.mega + s.zero, V2_MEGA.toLocaleString() + '개 이상 ' + s.mega + ' · 0개 ' + s.zero], ['배정 못 함', s.nodiv + s.noteam + s.nomember, '사업부 미지정 ' + s.nodiv + ' · 팀 미지정 ' + s.noteam + ' · 구성원 없음 ' + s.nomember]]
       .map(function(t){ return '<div class="hm-bf-tile"><span class="hm-sub">' + t[0] + '</span><span class="v">' + t[1].toLocaleString() + '<small style="font-size:12px;font-weight:600;color:var(--hm)"> 곳</small></span><span class="hm-t3m">' + t[2] + '</span></div>' }).join('') + '</div>'
-    + '<div class="hm-sub">성장추진팀 기준: 가맹점 ' + v2Small() + '개 미만</div>'
-    + '<div class="ac-wrap"><table class="ac-tbl" style="min-width:420px"><thead><tr><th>팀</th><th class="num">배정 업체</th><th class="num">구성원</th><th class="num">1인당</th></tr></thead><tbody>' + teams.map(tr).join('') + '</tbody></table></div>'
+    + '<div class="hm-sub" id="v2-tiers">TM 대상 순위별: 성장추진팀 몫(1~' + v2Small() + '개) <b>' + p.tier.S.toLocaleString() + '</b> · 1순위(' + (v2Small() + 1) + '~' + V2_T1 + ') <b>' + p.tier[1].toLocaleString() + '</b> · 2순위(' + (V2_T1 + 1) + '~' + V2_T2 + ') <b>' + p.tier[2].toLocaleString() + '</b> · 3순위(' + (V2_T2 + 1) + '~' + V2_T3 + ') <b>' + p.tier[3].toLocaleString() + '</b>'
+      + ' · 성장추진팀이 맡던 곳 중 FC팀으로 옮기는 업체 <b>' + s.growOut.toLocaleString() + '</b>곳</div>'
+    + '<div class="hm-sub" id="v2-src">매장 수 기준: 레이더(정보공개서 브랜드명으로 센 인허가 매장). 업체 DB 가맹점수로 대신 판정한 곳 — 레이더에 없음 ' + s.srcNone.toLocaleString() + ' · 레이더 0곳 ' + s.srcZero.toLocaleString() + ' · 레이더가 업체 DB의 절반 미만 ' + s.srcGap.toLocaleString() + ' (상호 예외 등록 대상, 배정안 엑셀의 "매장 수 근거" 칸)</div>'
+    + '<div class="ac-wrap"><table class="ac-tbl" style="min-width:420px"><thead><tr><th>팀</th><th class="num">새로 배정</th><th class="num">그대로 맡는 곳</th><th class="num">구성원</th><th class="num">1인당 합계</th></tr></thead><tbody>' + teams.map(tr).join('') + '</tbody></table></div>'
     + '<div><span class="hm-lbl">우선 배정될 유망 브랜드 (최근 90일 매장 순증 상위 ' + V2_PROMISING + '곳 중 업체 DB에 있는 ' + pmIn.length + '곳)</span><div class="ac-logs" style="max-height:170px">' + pm.map(function(x, i){ return '<div class="hm-bf-item"><span class="hm-t3m">' + (i + 1) + '</span><span style="min-width:0;flex:1">' + hmE(x.brand) + ' <span class="hm-sub">+' + x.net90 + '곳 · 현재 ' + x.stores.toLocaleString() + '곳</span></span><span class="hm-t3m">' + hmE(who(x)) + '</span></div>' }).join('') + '</div></div>'
     + (s.nodiv + s.noteam ? '<div class="hm-warn y"><b>본점 소재지 확인이 필요한 업체 ' + (s.nodiv + s.noteam) + '곳</b>사업부나 남부 팀이 지정되지 않아 배정에서 빠집니다. 목록을 내려받아 확인한 뒤 DB관리에서 사업부·팀을 지정하면 다음 미리 보기부터 포함됩니다.</div>' : '')
     + '<div class="hm-sb"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="v2Export(\'all\')">배정안 전체 내려받기</button>' + (s.nodiv + s.noteam ? '<button type="button" class="hm-btn n sm" onclick="v2Export(\'todo\')">확인 필요 목록 내려받기</button>' : '') + '</div>'
@@ -8574,9 +8599,10 @@ async function v2Preview(){
 }
 function v2Sheet(rows, withNow){
   const tn = function(id){ return id ? (teamName(id) || id) : '' }
-  return [['id', '영업표지', '상호', '가맹점수', '현재 사업부', '현재 팀', '현재 1차 담당', '현재 TM 대상'].concat(withNow ? ['새 사업부', '새 팀', '새 1차 담당', '새 TM 대상', '구분'] : ['구분'])].concat(rows.map(function(x){
-    const tag = ({ mega:'초대형 제외', excluded:'TM 제외 유지', keep:'기존 담당 유지', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', assigned:'새로 배정' })[x.tag] || ''
-    return [x.r.id, x.r.name, x.r.brand_name || '', x.r.branches || 0, x.was.division, tn(x.was.region), x.was.assign1, x.was.is_target ? 'Y' : 'N'].concat(withNow ? [x.now.division, tn(x.now.region), x.now.assign1, x.now.is_target ? 'Y' : 'N', tag] : [tag])
+  return [['id', '영업표지', '상호', '업체 DB 가맹점수', '판정 매장 수', '매장 수 근거', '순위', '현재 사업부', '현재 팀', '현재 1차 담당', '현재 TM 대상'].concat(withNow ? ['새 사업부', '새 팀', '새 1차 담당', '새 TM 대상', '구분'] : ['구분'])].concat(rows.map(function(x){
+    const tag = ({ mega:V2_MEGA + '개 이상 제외', zero:'매장 0개 제외', excluded:'TM 제외 유지', keep:'기존 담당 유지', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', assigned:x.fromGrow ? '성장추진팀 → FC팀' : '새로 배정' })[x.tag] || ''
+    const src = ({ rd:'레이더', none:'업체 DB (레이더에 없음)', zero:'업체 DB (레이더 0곳)', gap:'업체 DB (레이더가 절반 미만)' })[x.src] || ''
+    return [x.r.id, x.r.name, x.r.brand_name || '', x.r.branches || 0, x.n, src, v2TierName(x.tier), x.was.division, tn(x.was.region), x.was.assign1, x.was.is_target ? 'Y' : 'N'].concat(withNow ? [x.now.division, tn(x.now.region), x.now.assign1, x.now.is_target ? 'Y' : 'N', tag] : [tag])
   }))
 }
 function v2Export(kind){
@@ -8588,7 +8614,7 @@ function v2Export(kind){
 async function v2Apply(){
   const p = V2._plan; if(!p || p.err || !isAdmin()) return
   if(!p.changes.length){ alert('바뀔 내용이 없습니다.'); return }
-  if(!confirm('업체 ' + p.changes.length.toLocaleString() + '곳의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다.\n\n· 새로 배정 ' + p.stat.assigned.toLocaleString() + '곳 · 초대형 제외 ' + p.stat.mega + '곳 · 기존 담당 유지 ' + p.stat.keep + '곳\n· 적용 전에 현재 상태를 엑셀로 내려받습니다(되돌릴 때 필요).\n\n적용할까요?')) return
+  if(!confirm('업체 ' + p.changes.length.toLocaleString() + '곳의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다.\n\n· 새로 배정 ' + p.stat.assigned.toLocaleString() + '곳 · TM 제외 ' + (p.stat.mega + p.stat.zero) + '곳 · 기존 담당 유지 ' + p.stat.keep + '곳\n· 적용 전에 현재 상태를 엑셀로 내려받습니다(되돌릴 때 필요).\n\n적용할까요?')) return
   const btn = document.getElementById('v2-apply'); if(btn){ btn.disabled = true; btn.textContent = '적용 중…' }
   try{ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(v2Sheet(p.rows, true)), '적용 전후'); XLSX.writeFile(wb, '2.0_재배정_적용전백업_' + pvToday() + '.xlsx') }
   catch(e){ if(!confirm('백업 파일을 만들지 못했습니다 (' + (e.message || e) + ').\n백업 없이 계속할까요?')){ if(btn){ btn.disabled = false; btn.textContent = '이대로 적용' } return } }
