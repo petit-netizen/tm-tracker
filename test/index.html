@@ -578,6 +578,15 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 
 /* 상단 띠의 조직 요약 줄(사업부·팀 인원) 숨김 */
 #ps-sub{display:none !important}
+/* 레이더: 추정 포함 매장 수 병기 · 지도 바로가기 */
+.rd-gs{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;background:var(--bg2);color:var(--t2);font-size:11px;font-variant-numeric:tabular-nums;cursor:help}
+.rd-gs-note{display:inline-block;margin-top:4px}
+.rd-maps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0 2px;font-size:12px}
+.rd-maps-l{color:var(--t2)}
+.rd-maps a{padding:4px 10px;border:1px solid var(--b2);border-radius:6px;color:var(--t1);text-decoration:none;background:var(--bg1)}
+.rd-maps a::after{content:' \2197';font-size:10px;color:var(--t3)}
+.rd-maps a:hover,.rd-maps a:focus-visible{border-color:var(--hpf,#005B45);color:var(--hpf,#005B45)}
+.rd-maps-n{flex-basis:100%;color:var(--t2);font-size:11px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -9478,6 +9487,44 @@ const RD_Q_NOTE = ' · 검색 중에는 매장 수 · 상태 등 다른 조건�
         open14: 0, close14: 0, open30: 0, close30: 0, open90: 0, close90: 0, open365: 0, close365: 0, net30: 0, net90: 0, net365: 0, rate30: null, rate90: null, rate365: null,
         ftc_deleted: '', tmrow: r, tmlabel: r.is_target === false ? '제외' : (r.assign1 || '미배정'), _nofr: true })
     })
+    return out
+  }
+})()
+
+// ── 레이더: 목록의 현재 매장 옆에 '추정 포함' 매장 수 병기 + 상세 창에 지도 바로가기 ──
+//  현재 매장 = 인허가 상호가 영업표지와 명확히 일치한 매장(확정). 추정 포함 = 상호가 비슷해 확정하지 못한 매장까지 더한 수.
+//  두 글자 브랜드처럼 조심스럽게 대조되는 경우 확정이 실제보다 적게 잡힘 → 둘을 같이 보여 주고, 지도는 눈으로 확인하도록 링크만 제공(지도 자료는 저장하지 않음)
+function rdGuess(o){ const s = +o.stores || 0, g = +o.stores_guess || 0; return g > s ? g : 0 }
+function rdMapQ(name){ return String(name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() || String(name || '') }
+function rdMapLinks(name){
+  const q = encodeURIComponent(rdMapQ(name))
+  return [['카카오맵', 'https://map.kakao.com/?q=' + q], ['네이버 지도', 'https://map.naver.com/p/search/' + q], ['네이버 검색', 'https://search.naver.com/search.naver?ie=UTF-8&query=' + q + '&sm=chr_hty']]
+    .map(function(l){ return '<a href="' + l[1] + '" target="_blank" rel="noopener noreferrer">' + l[0] + '</a>' }).join('')
+}
+;(function(){
+  const _c = rdCell
+  rdCell = function(o, k){
+    if(k !== 'stores') return _c.apply(this, arguments)
+    const g = rdGuess(o), s = (+o.stores || 0).toLocaleString()
+    return g ? s + ' <span class="rd-gs" title="상호가 비슷해 확정하지 못한 매장까지 더하면 ' + g.toLocaleString() + '곳">추정 ' + g.toLocaleString() + '</span>' : s
+  }
+  const _lg = rdLegend
+  rdLegend = function(){
+    return _lg.apply(this, arguments) + '<br><span class="rd-gs-note"><b>추정 n</b> = 상호가 비슷해 확정하지 못한 매장까지 더한 수 (현재 매장보다 많을 때만 표시). 차이가 크면 행을 눌러 지도에서 확인.</span>'
+  }
+  const _o = rdOpen
+  rdOpen = async function(no){
+    RD._open = no
+    const out = await _o.apply(this, arguments)
+    const b = RD.rows.find(function(x){ return x.brand_no === no }), box = document.getElementById('rd-mo')
+    if(!b || !box || RD._open !== no || box.querySelector('.rd-maps')) return out
+    const g = rdGuess(b), d = document.createElement('div')
+    d.className = 'rd-maps'
+    d.innerHTML = '<span class="rd-maps-l">지도에서 매장 확인</span>' + rdMapLinks(b.name)
+      + '<span class="rd-maps-n">' + (g ? '추정 포함이 현재 매장보다 ' + (g - (+b.stores || 0)).toLocaleString() + '곳 많음 — 상호가 비슷해 확정하지 못한 매장. ' : '')
+      + '현재 매장은 인허가 상호 기준이라 실제와 다를 수 있음</span>'
+    const sr = box.querySelector('.sr')
+    if(sr) sr.insertAdjacentElement('afterend', d); else box.appendChild(d)
     return out
   }
 })()
