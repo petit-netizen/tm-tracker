@@ -283,6 +283,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--bi)}
 .hm-legacy-h{font-size:13px;font-weight:600;color:var(--t2);margin:0 0 .75rem;display:flex;align-items:center;gap:8px}
 .hm-legacy-h::after{content:'';flex:1;border-top:0.5px solid var(--b3)}
 @media(max-width:640px){.hm{padding:14px;border-radius:14px}.hm-h{font-size:20px}}
+
+/* ── 트렌드 v3 ── */
+.hm-tag.k,.hm-btn.k{background:var(--hk);color:var(--hkf)}
+.hm-g2w > .hm-card{min-width:0}
+.hm-g2w{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+.hm-t3row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--hl)}
+.hm-t3row:first-of-type{border-top:0}
+.hm-t3m{font-size:12px;color:var(--hm);white-space:nowrap}
+.hm-t3m b{font-size:13px;color:var(--ht)}
+.hm-t3n{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:0 0 auto;min-width:62px;font-size:13px}
+.hm-t3sp{display:block;flex-shrink:0}
+.hm-heat{display:inline-grid;grid-template-columns:repeat(6,14px);gap:2px;flex-shrink:0}
+.hm-heat i{display:block;height:16px;border-radius:3px;background:var(--hb)}
+.hm-sel{border:1px solid var(--hbd);background:var(--hc);color:var(--ht);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;font-family:var(--font);max-width:230px}
+.hm-t3ind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;border:0;background:transparent;color:var(--ht);font-family:var(--font);font-size:13px;padding:7px 4px;border-top:1px solid var(--hl);cursor:pointer;border-radius:6px}
+.hm-t3ind:first-of-type{border-top:0}
+.hm-t3ind:hover{background:var(--hs)}
+.hm-t3bar{position:relative;flex:1 1 90px;min-width:70px;height:10px;background:var(--hs);border-radius:5px;overflow:hidden}
+.hm-t3bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.hm-t3bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--hbd)}
+.hm-nl{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -6526,6 +6547,7 @@ async function hmLoad(force){
     HM.issueDay = is.length ? is[0].day : ''
     HM.issues = is.filter(function(x){ return x.day === HM.issueDay })
     HM.block = {}; (res[3].data || []).forEach(function(b){ HM.block[b.keyword] = 1 })
+    if(typeof hmT3Load === 'function') await hmT3Load()
     HM.loaded = true; HM.at = Date.now()
   } finally { HM.loading = false }
 }
@@ -6810,6 +6832,7 @@ function hmDrawMonth(){
 // ══════════ 네이버 외식 트렌드 ══════════
 function hmDrawTrend(){
   const el = document.getElementById('hm-trend'); if(!el) return
+  if(HM.t3 && HM.t3.ok && typeof hmDrawTrend3 === 'function'){ hmDrawTrend3(); return }   // 새 지표가 있으면 v3 화면
   const kinds = [['ingredient','떠오르는 소재','식재료 · 원료','r'],['brand','떠오르는 브랜드','프랜차이즈','y'],['menu','떠오르는 메뉴','메뉴 · 카테고리','g']]
   const byNo = {}; if(RD.loaded) RD.rows.forEach(function(b){ byNo[b.brand_no] = b })
   const n = HM.trMore ? 10 : 3, canX = isLeader()
@@ -6859,13 +6882,14 @@ async function hmKwOpen(){
   if(res.error){ alert('키워드를 불러오지 못했습니다: ' + res.error.message); return }
   HM.kw = res.data || []
   const box = function(kind, label, ph){
-    const v = HM.kw.filter(function(x){ return x.kind === kind && x.active !== false }).map(function(x){ return x.keyword }).join('\n')
+    const v = HM.kw.filter(function(x){ return x.kind === kind && x.active !== false }).map(function(x){ return x.keyword + (x.note ? ' | ' + x.note : '') }).join('\n')
     return '<div class="frow"><label class="flbl">' + label + '</label><textarea id="hmkw-' + kind + '" style="width:100%;height:150px" placeholder="' + ph + '">' + hmE(v) + '</textarea></div>'
   }
   const blk = await sb.from('trend_block').select('keyword')
   HM.blk = (blk.data || []).map(function(x){ return x.keyword })
-  pvOverlay('<div class="mot">트렌드 키워드 관리</div><div class="mos">한 줄에 하나씩 적습니다. 매일 수집할 때 이 키워드들의 네이버 검색량 증가율을 비교해 순위를 만듭니다.</div>'
-    + box('ingredient', '소재 (식재료 · 원료)', '예: 피스타치오') + box('menu', '메뉴 · 카테고리', '예: 마라샹궈')
+  pvOverlay('<div class="mot">트렌드 키워드 관리</div><div class="mos">한 줄에 하나씩 적습니다. 매일 수집할 때 이 키워드들의 네이버 검색량이 얼마나 늘었는지 비교합니다. 소재·메뉴는 <b>키워드 | 영업 포인트</b> 형식으로 적으면 구성원 화면에 영업 포인트가 함께 보입니다. (예: 머랭롤 | 머랭 시트·냉동 머랭롤 소싱 제안)</div>'
+    + box('ingredient', '소재 (식재료 · 원료)', '예: 피스타치오 | 영업 포인트') + box('menu', '메뉴 · 카테고리', '예: 마라샹궈 | 영업 포인트')
+    + (HM.kw.some(function(x){ return x.kind === 'auto' }) ? box('auto', '발굴어 (뉴스에서 발굴돼 자동 추적 중 · 줄을 지우면 추적 중단)', '') : '')
     + box('brand', '브랜드 추가분 (레이더 매장 10곳 이상 브랜드는 자동 포함)', '레이더에 없는 브랜드만')
     + box('seed', '이슈 발굴용 검색어 (비워 두면 기본값: 신메뉴 출시 · 오픈런 · 품절 대란 · 외식 트렌드 등)', '예: 오픈런')
     + '<div class="frow"><label class="flbl">제거한 키워드 (화면과 수집에서 제외 · 줄을 지우면 되돌림)</label><textarea id="hmkw-block" style="width:100%;height:110px" placeholder="화면에서 ✕ 로 제거한 키워드가 여기에 쌓입니다">' + hmE(HM.blk.join('\n')) + '</textarea></div>'
@@ -6875,23 +6899,32 @@ async function hmKwSave(){
   const btn = document.getElementById('hmkw-save'); if(btn){ btn.disabled = true; btn.textContent = '저장 중…' }
   const add = [], del = []
   const lines = function(id){ const out = []; hmVal(id).split(/\r?\n/).forEach(function(s){ s = s.trim(); if(s && out.indexOf(s) < 0) out.push(s) }); return out }
+  const upd = []
+  const pairs = function(id){ const out = [], seen = {}; hmVal(id).split(/\r?\n/).forEach(function(s){ const i = s.indexOf('|'), k = (i < 0 ? s : s.slice(0, i)).trim(), n = i < 0 ? '' : s.slice(i + 1).trim(); if(k && !seen[k]){ seen[k] = 1; out.push([k, n]) } }); return out }
   const bWant = lines('hmkw-block'), bAdd = bWant.filter(function(k){ return HM.blk.indexOf(k) < 0 }), bDel = HM.blk.filter(function(k){ return bWant.indexOf(k) < 0 })
-  ;['ingredient','menu','brand','seed'].forEach(function(kind){
-    const want = lines('hmkw-' + kind)
+  ;['ingredient','menu','brand','seed','auto'].forEach(function(kind){
+    if(!document.getElementById('hmkw-' + kind)) return
+    const want = pairs('hmkw-' + kind), names = want.map(function(w){ return w[0] })
     const cur = HM.kw.filter(function(x){ return x.kind === kind })
-    want.forEach(function(k){ if(!cur.some(function(x){ return x.keyword === k })) add.push({ kind: kind, keyword: k, created_by: pvMe() }) })
-    cur.forEach(function(x){ if(want.indexOf(x.keyword) < 0) del.push(x.id) })
+    want.forEach(function(w){
+      const x = cur.filter(function(c){ return c.keyword === w[0] })[0]
+      if(!x){ const rec = { kind: kind, keyword: w[0], created_by: pvMe() }; if(w[1]) rec.note = w[1]; add.push(rec) }
+      else if((x.note || '') !== w[1]) upd.push({ id: x.id, note: w[1] || null })
+    })
+    cur.forEach(function(x){ if(names.indexOf(x.keyword) < 0) del.push(x.id) })
   })
   let err = ''
   if(add.length){ const r = await sb.from('trend_keywords').insert(add).select(); if(r.error) err = r.error.message }
   for(let i = 0; i < del.length && !err; i++){ const r = await sb.from('trend_keywords').delete().eq('id', del[i]); if(r.error) err = r.error.message }
+  for(let i = 0; i < upd.length && !err; i++){ const r = await sb.from('trend_keywords').update({ note: upd[i].note }).eq('id', upd[i].id); if(r.error) err = r.error.message }
   if(bAdd.length && !err){ const r = await sb.from('trend_block').insert(bAdd.map(function(k){ return { keyword: k, created_by: pvMe() } })).select(); if(r.error) err = r.error.message }
   for(let i = 0; i < bDel.length && !err; i++){ const r = await sb.from('trend_block').delete().eq('keyword', bDel[i]); if(r.error) err = r.error.message }
   if(err){ alert('저장 실패: ' + err); if(btn){ btn.disabled = false; btn.textContent = '저장' } return }
   const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
   bAdd.forEach(function(k){ HM.block[k] = 1 }); bDel.forEach(function(k){ delete HM.block[k] })
+  if(typeof hmT3Load === 'function' && (upd.length || add.some(function(a){ return a.note }))) await hmT3Load()
   hmDrawTrend()
-  alert('저장했습니다. 키워드 추가 ' + add.length + '개 · 삭제 ' + del.length + '개 · 제거 목록 ' + (bAdd.length ? '+' + bAdd.length : '') + (bDel.length ? ' −' + bDel.length : '') + (!bAdd.length && !bDel.length ? '변동 없음' : '') + '\n후보 변경은 다음 수집부터 순위에 반영됩니다.')
+  alert('저장했습니다. 키워드 추가 ' + add.length + '개 · 삭제 ' + del.length + '개 · 영업 포인트 변경 ' + upd.length + '개 · 제거 목록 ' + (bAdd.length ? '+' + bAdd.length : '') + (bDel.length ? ' −' + bDel.length : '') + (!bAdd.length && !bDel.length ? '변동 없음' : '') + '\n후보 변경은 다음 수집부터 순위에 반영됩니다.')
 }
 
 // ══════════ 이달의 유망 브랜드 (레이더 자료) ══════════
@@ -7188,6 +7221,224 @@ async function hmTaskDel(id){
   if(res.error){ alert('삭제 실패: ' + res.error.message); return }
   HM.tasks = HM.tasks.filter(function(x){ return x.id !== id }); HM.formKey = ''
   hmTaskList(); hmHome()
+}
+
+// ============================================================================
+// 첫 화면 트렌드 영역 v3 (2026-12-23)
+//   이달의 메시지 · 요즘 이슈 · 뜨는 브랜드(급상승/연속 상승/상승 지수) · 업종 온도 · 메뉴·소재 흐름
+//   자료: trend_brand_stats / trend_kw_stats / trend_industry / trend_notes (수집 프로그램 v3 가 매일 갱신)
+//   새 자료가 아직 없으면 hmDrawTrend 가 예전 화면(순위 3칸)을 그대로 그림
+// ============================================================================
+HM.t3 = { ok:false, bs:[], ks:[], inds:[], note:null, kn:{}, day:'' }
+HM.t3v = 'up'; HM.t3ind = 'my'; HM.t3new = true; HM.t3more = false; HM.t3k = 'menu'; HM.t3kmore = false
+const HM_T3_VIEWS = [['up','급상승'],['streak','연속 상승'],['score','상승 지수']]
+const HM_T3_VSUB = { up:'최근 4주 검색이 직전 4주보다 많이 늘어난 순 (검색 규모 상위 40% 브랜드만)', streak:'4주 단위로 3번 이상 연속 상승 · 1년 전보다도 많은 브랜드, 검색 규모 순', score:'전월 대비 · 전년 대비 · 연속 상승을 합산한 지수 순 (검색 규모 상위 절반만)' }
+const HM_T3_STAGE = { '확산':'g', '태동':'b', '계절':'y', '둔화':'r', '대중화':'n', '유지':'n' }
+const HM_T3_STAGE_ORD = { '확산':0, '태동':1, '계절':2, '대중화':3, '유지':4, '둔화':5 }
+const HM_T3_STAGE_TIP = { '확산':'평소의 1.3배 이상으로 오르는 중', '태동':'평소의 3배 이상으로 막 오르기 시작', '계절':'1년 전 같은 때에도 올랐던 계절성 상승', '둔화':'정점보다 20% 이상 내려옴', '대중화':'큰 변동 없이 꾸준함', '유지':'뚜렷한 방향 없음' }
+const HM_T3_RTYPE = { '신메뉴':['신메뉴','g'], '가격행사':['가격 행사','y'], '협업굿즈':['협업·굿즈','b'], '방송SNS':['방송·SNS','b'], '출점':['출점','g'], '주의':['사건성 기사 많음','r'] }
+const HM_T3_RWORDS = [['신메뉴',['출시','신메뉴','신제품','선보','신상','리뉴얼']],['가격행사',['할인','프로모션','이벤트','적립','쿠폰','1+1','페이백','특가','무료']],['협업굿즈',['협업','콜라보','컬래버','굿즈','캐릭터','키링','한정판']],['방송SNS',['방송','출연','유튜브','먹방','SNS','조회수','화제','인증샷','챌린지']],['출점',['오픈','출점','개점','호점','가맹','진출']]]
+
+async function hmT3Load(){
+  const t = { ok:false, bs:[], ks:[], inds:[], note:null, kn:{}, day:'' }
+  try{
+    const res = await Promise.all([
+      sb.from('trend_brand_stats').select('*').order('brand_no').range(0, 999),
+      sb.from('trend_brand_stats').select('*').order('brand_no').range(1000, 1999),
+      sb.from('trend_kw_stats').select('*').order('keyword').limit(1000),
+      sb.from('trend_industry').select('*').order('vol', { ascending:false }),
+      sb.from('trend_notes').select('*').order('month', { ascending:false }).limit(1),
+      sb.from('trend_keywords').select('kind,keyword,note').not('note', 'is', null).limit(1000)
+    ])
+    if(!res[0].error && !res[2].error && !res[3].error){
+      t.bs = (res[0].data || []).concat(res[1].data || []); t.ks = res[2].data || []; t.inds = res[3].data || []
+      t.note = (!res[4].error && res[4].data && res[4].data[0]) || null
+      t.noteOk = !res[4].error
+      ;(res[5].data || []).forEach(function(k){ if(k.note) t.kn[k.kind + '|' + k.keyword] = k.note })
+      t.day = t.bs.length ? t.bs[0].day : (t.ks.length ? t.ks[0].day : '')
+      t.ok = t.bs.length > 0 || t.ks.length > 0
+    }
+  }catch(e){ console.warn('트렌드 지표 불러오기 실패', e) }
+  HM.t3 = t; HM._t3db = null
+}
+function hmT3Norm(s){ return String(s || '').toLowerCase().replace(/\(주\)|주식회사/g, '').replace(/[^0-9a-z가-힣]/g, '') }
+// 업체 DB(company_db)와 브랜드명을 이름으로 맞춤 → TM 이력·배정 상태
+function hmT3Db(){
+  const db = (typeof CACHE !== 'undefined' && CACHE.db) || []
+  if(HM._t3db && HM._t3db.n === db.length) return HM._t3db
+  const m = {}; db.forEach(function(r){ [r.brand_name, r.name].forEach(function(x){ const k = hmT3Norm(x); if(k && !m[k]) m[k] = r }) })
+  HM._t3db = { n: db.length, m: m }; return HM._t3db
+}
+function hmT3State(b){
+  const r = hmT3Db().m[hmT3Norm(b.keyword)], me = pvMe()
+  if(!r) return { k:'none', label:'업체 DB에 없음', tone:'b' }
+  if(r.has_tm_history) return { k:'hist', label:'TM 이력 있음', tone:'n', row:r }
+  if(r.assign1 === me || r.assign2 === me) return { k:'mine', label:'내 배정 · 미접촉', tone:'g', row:r }
+  if(r.assign1) return { k:'other', label:'배정 ' + r.assign1, tone:'n', row:r }
+  return { k:'free', label:'미배정', tone:'y', row:r }
+}
+// 내 담당 업종: 내게 배정된 업체의 업종 중 비중 15% 이상 (최대 4개)
+function hmT3MyInds(){
+  const db = (typeof CACHE !== 'undefined' && CACHE.db) || [], me = pvMe(), c = {}; let n = 0
+  db.forEach(function(r){ if((r.assign1 === me || r.assign2 === me) && r.industry){ c[r.industry] = (c[r.industry] || 0) + 1; n++ } })
+  return Object.keys(c).filter(function(k){ return c[k] / n >= 0.15 }).sort(function(a, b){ return c[b] - c[a] }).slice(0, 4)
+}
+function hmT3Pct(v, strong){
+  if(v == null) return '<span class="hm-t3m">–</span>'
+  const r = Math.round(v), txt = (r >= 0 ? '▲ +' : '▼ ') + Math.min(Math.abs(r) * (r < 0 ? -1 : 1), 99999).toLocaleString() + '%'
+  return '<span class="' + (strong ? 'hm-up' : 'hm-t3m') + '" style="' + (r < 0 ? 'color:var(--hrf)' : (strong ? '' : 'color:var(--hgf)')) + ';font-weight:700">' + txt + '</span>'
+}
+function hmT3Spark(a){
+  a = (a || []).map(Number).filter(function(x){ return !isNaN(x) }); if(a.length < 2) return ''
+  const w = 78, h = 24, mx = Math.max.apply(null, a) || 1, st = w / (a.length - 1)
+  const pts = a.map(function(v, i){ return (i * st).toFixed(1) + ',' + (h - 2 - (v / mx) * (h - 4)).toFixed(1) }).join(' ')
+  return '<svg class="hm-t3sp" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="최근 1년 검색 추이"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+}
+function hmT3Heat(a){
+  a = (a || []).slice(-6).map(Number); const mx = Math.max.apply(null, a.concat([0])) || 1
+  return '<span class="hm-heat" title="최근 6개 구간(4주 단위) · 진할수록 검색이 많았던 때">' + a.map(function(v){ return '<i style="opacity:' + (0.12 + 0.88 * (v / mx)).toFixed(2) + '"></i>' }).join('') + '</span>'
+}
+function hmT3Reason(title){
+  title = String(title || ''); let best = '', n = 0
+  HM_T3_RWORDS.forEach(function(r){ const c = r[1].filter(function(w){ return title.indexOf(w) >= 0 }).length; if(c > n){ n = c; best = r[0] } })
+  return best
+}
+function hmT3RTag(rt){ const x = HM_T3_RTYPE[rt]; return x ? '<span class="hm-tag ' + x[1] + '">' + x[0] + '</span>' : '' }
+function hmT3Quant(vals, q){ const s = vals.slice().sort(function(a, b){ return a - b }); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : 0 }
+// 뜨는 브랜드 목록 (보기·업종·신규유치 조건 적용)
+function hmT3Brands(){
+  const ok = HM.t3.bs.filter(function(b){ return b.score != null && !HM.block[b.keyword] })
+  const vols = ok.map(function(b){ return +b.vol || 0 })
+  let list
+  if(HM.t3v === 'streak') list = ok.filter(function(b){ return b.streak >= 3 && (b.yoy == null || b.yoy > 0) }).sort(function(a, b){ return b.vol - a.vol })
+  else if(HM.t3v === 'score'){ const cut = hmT3Quant(vols, 0.5); list = ok.filter(function(b){ return b.vol >= cut }).sort(function(a, b){ return b.score - a.score }) }
+  else { const cut = hmT3Quant(vols, 0.6); list = ok.filter(function(b){ return b.vol >= cut && b.mom > 0 }).sort(function(a, b){ return b.mom - a.mom }) }
+  const my = hmT3MyInds()
+  if(HM.t3ind === 'my'){ if(my.length) list = list.filter(function(b){ return my.indexOf(b.industry) >= 0 }) }
+  else if(HM.t3ind !== 'all') list = list.filter(function(b){ return b.industry === HM.t3ind })
+  list = list.map(function(b){ return { b:b, st:hmT3State(b) } })
+  if(HM.t3new) list = list.filter(function(x){ return x.st.k !== 'hist' })
+  return { list:list, my:my }
+}
+function hmT3View(v){ HM.t3v = v; HM.t3more = false; hmDrawTrend() }
+function hmT3Ind(v){ HM.t3ind = v; HM.t3more = false; hmDrawTrend() }
+function hmT3New(){ HM.t3new = !HM.t3new; hmDrawTrend() }
+function hmT3K(v){ HM.t3k = v; HM.t3kmore = false; hmDrawTrend() }
+// 뜨는 브랜드 → 오늘의 TM 기록 칸으로 (대상 브랜드를 채워 줌)
+function hmT3Tm(i){
+  const name = HM._t3rows && HM._t3rows[i]; if(!name) return
+  hmTask('tm', true)
+  setTimeout(function(){ const e = document.getElementById('hmf-co'); if(e){ e.value = name; e.focus() } }, 60)
+}
+function hmDrawTrend3(){
+  const el = document.getElementById('hm-trend'); if(!el) return
+  const T = HM.t3, canX = isLeader(), byNo = {}
+  if(RD.loaded) RD.rows.forEach(function(b){ byNo[b.brand_no] = b })
+  HM._tk = []
+  const xBtn = function(kw){ if(!canX) return ''; HM._tk.push(kw); return '<button type="button" class="hm-x" title="이 키워드 제거" aria-label="' + hmE(kw) + ' 제거" onclick="hmTrendBlock(' + (HM._tk.length - 1) + ')">✕</button>' }
+  const link = function(u, t){ return /^https?:\/\//.test(u || '') ? '<a class="hm-lk" href="' + hmE(u) + '" target="_blank" rel="noopener noreferrer">' + hmE(t || '') + '</a>' : '<span>' + hmE(t || '') + '</span>' }
+
+  // ① 이달의 메시지 (월간 리포트 요약 · 리더 이상 입력)
+  const nt = T.note
+  const noteCard = nt ? '<div class="hm-card hm-note"><div class="hm-sb"><span class="hm-tag k" style="font-size:13px;padding:5px 12px">' + hmE(String(nt.month).slice(5).replace(/^0/, '')) + '월의 메시지</span>'
+      + '<span style="display:flex;gap:8px;align-items:center">' + (/^https?:\/\//.test(nt.link || '') ? '<a class="hm-lk" style="font-size:13px" href="' + hmE(nt.link) + '" target="_blank" rel="noopener noreferrer">월간 리포트 보기</a>' : '') + (canX ? '<button type="button" class="hm-btn n sm" onclick="hmNoteOpen()">수정</button>' : '') + '</span></div>'
+      + '<div style="font-size:20px;font-weight:800;line-height:1.35">' + hmE(nt.title) + '</div>'
+      + (nt.body ? '<ul class="hm-nl">' + String(nt.body).split(/\r?\n/).filter(function(s){ return s.trim() }).map(function(s){ return '<li>' + hmE(s.trim()) + '</li>' }).join('') + '</ul>' : '') + '</div>'
+    : (canX && T.noteOk ? '<div class="hm-card hm-note" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="hm-sub" style="font-size:13px">이달의 메시지가 아직 없습니다. 월간 리포트의 한 줄 메시지와 핵심 흐름을 적어 두면 구성원 첫 화면 맨 위에 보입니다.</span><button type="button" class="hm-btn n sm" onclick="hmNoteOpen()">이달의 메시지 쓰기</button></div>' : '')
+
+  // ② 요즘 이슈
+  const issues = HM.issues.filter(function(x){ return !HM.block[x.keyword] }).sort(function(a, b){ return a.rank - b.rank })
+  const iss = issues.slice(0, HM.trMore ? 10 : 5).map(function(x, i){
+    return '<div class="hm-t3row"><span class="hm-rk t">' + (i + 1) + '</span>'
+      + '<div style="flex:0 0 auto;max-width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:15px">' + hmE(x.keyword) + '</b>' + (x.brand ? '<span class="hm-tag y">' + hmE(x.brand) + '</span>' : '') + hmT3RTag(hmT3Reason(x.headline)) + '</div>'
+      + '<div class="hm-el" style="flex:1 1 220px;font-size:13px">' + link(x.link, x.headline) + '</div>'
+      + (x.is_new ? '<span class="hm-tag b">새로 등장</span>' : hmT3Pct(x.growth, true)) + xBtn(x.keyword) + '</div>'
+  }).join('')
+  const issueCard = '<div class="hm-card"><div class="hm-sb"><span class="hm-tag b" style="font-size:13px;padding:5px 12px">요즘 이슈</span><span class="hm-sub">뉴스에 새로 자주 나오고 검색도 늘어난 말' + (HM.issueDay ? ' · ' + pvMD(HM.issueDay) + ' 수집' : '') + '</span></div>'
+    + (iss || '<div class="hm-sub" style="font-size:13px">' + (HM.issueDay ? '오늘 올라온 이슈가 없습니다.' : '수집 전') + '</div>')
+    + (issues.length > 5 ? '<div style="text-align:right"><button type="button" class="hm-btn n sm" onclick="HM.trMore=!HM.trMore;hmDrawTrend()">' + (HM.trMore ? '줄여 보기' : '더보기 (10위까지)') + '</button></div>' : '') + '</div>'
+
+  // ③ 뜨는 브랜드
+  const br = hmT3Brands(), inds = T.inds.map(function(x){ return x.industry })
+  const opt = function(v, t){ return '<option value="' + hmE(v) + '"' + (HM.t3ind === v ? ' selected' : '') + '>' + hmE(t) + '</option>' }
+  const shown = br.list.slice(0, HM.t3more ? 20 : 7)
+  HM._t3rows = shown.map(function(x){ return x.b.keyword })
+  const rows = shown.map(function(x, i){
+    const b = x.b, rd = byNo[b.brand_no]
+    const store = rd ? '<span class="hm-t3m">매장 <b>' + (rd.stores || 0).toLocaleString() + '</b>곳 · 30일 <b style="' + (rd.net30 < 0 ? 'color:var(--hrf)' : (rd.net30 > 0 ? 'color:var(--hgf)' : '')) + '">' + (rd.net30 > 0 ? '+' : '') + (rd.net30 || 0) + '</b></span>' : ''
+    return '<div class="hm-t3row"><span class="hm-rk t">' + (i + 1) + '</span>'
+      + '<div style="flex:1 1 230px;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:15px">' + hmE(b.keyword) + '</b>'
+      + (b.industry ? '<span class="hm-tag n">' + hmE(b.industry) + '</span>' : '') + hmT3RTag(b.rtype) + '<span class="hm-tag ' + x.st.tone + '">' + hmE(x.st.label) + '</span></div>'
+      + (b.headline ? '<div class="hm-el" style="font-size:13px;margin-top:3px">' + link(b.link, b.headline) + '</div>' : '') + '</div>'
+      + '<span style="color:' + (b.mom < 0 ? 'var(--hrf)' : 'var(--hb)') + '">' + hmT3Spark(b.spark) + '</span>'
+      + '<div class="hm-t3n"><span class="hm-t3m">전월 대비</span>' + hmT3Pct(b.mom, true) + '</div>'
+      + '<div class="hm-t3n"><span class="hm-t3m">전년 대비</span>' + hmT3Pct(b.yoy) + '</div>'
+      + (HM.t3v === 'score' ? '<div class="hm-t3n"><span class="hm-t3m">상승 지수</span><b>' + Math.round(b.score) + '</b></div>' : (HM.t3v === 'streak' ? '<div class="hm-t3n"><span class="hm-t3m">연속 상승</span><b>' + b.streak + '회</b></div>' : ''))
+      + '<div style="flex:0 0 auto;display:flex;align-items:center;gap:8px">' + store + (HM.view === 'me' ? '<button type="button" class="hm-btn n sm" onclick="hmT3Tm(' + i + ')">TM 기록</button>' : '') + '</div></div>'
+  }).join('')
+  const myLabel = br.my.length ? '내 담당 업종 (' + br.my.join(' · ') + ')' : '내 담당 업종 (배정 없음 → 전체)'
+  const brandCard = '<div class="hm-card"><div class="hm-sb" style="align-items:flex-start"><div><span class="hm-tag y" style="font-size:13px;padding:5px 12px">뜨는 브랜드</span><div class="hm-sub" style="margin-top:6px">' + HM_T3_VSUB[HM.t3v] + '</div></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end">' + hmSeg(HM_T3_VIEWS, HM.t3v, 'hmT3View')
+    + '<select class="hm-sel" aria-label="업종" onchange="hmT3Ind(this.value)">' + opt('my', myLabel) + opt('all', '전체 업종') + inds.map(function(k){ return opt(k, k) }).join('') + '</select>'
+    + '<button type="button" class="hm-btn sm ' + (HM.t3new ? 'k' : 'n') + '" aria-pressed="' + HM.t3new + '" onclick="hmT3New()" title="TM 이력이 있는 업체를 빼고 신규유치 후보만 봅니다">신규유치 후보만</button></div></div>'
+    + (rows || '<div class="hm-sub" style="font-size:13px">조건에 맞는 브랜드가 없습니다. 업종이나 보기 방식을 바꿔 보세요.</div>')
+    + (br.list.length > 7 ? '<div style="text-align:right"><button type="button" class="hm-btn n sm" onclick="HM.t3more=!HM.t3more;hmDrawTrend()">' + (HM.t3more ? '줄여 보기' : '더보기 (20위까지 · 전체 ' + br.list.length + '곳)') + '</button></div>' : '') + '</div>'
+
+  // ④ 업종 온도
+  const mxm = Math.max.apply(null, T.inds.map(function(x){ return Math.abs(x.mom || 0) }).concat([1]))
+  const indRows = T.inds.map(function(x){
+    const w = Math.round(Math.abs(x.mom || 0) / mxm * 50), neg = (x.mom || 0) < 0
+    const names = function(a){ return (a || []).slice(0, 2).map(function(o){ return hmE(o.k) }).join(' · ') }
+    return '<button type="button" class="hm-t3ind" onclick="hmT3Ind(\'' + hmE(x.industry).replace(/'/g, '') + '\')" title="이 업종의 뜨는 브랜드 보기">'
+      + '<span class="hm-el" style="flex:0 0 96px;font-weight:700;text-align:left">' + hmE(x.industry) + '</span>'
+      + '<span class="hm-t3bar"><i style="' + (neg ? 'right:50%;background:var(--hrf)' : 'left:50%;background:var(--hgf)') + ';width:' + w + '%"></i></span>'
+      + '<span style="flex:0 0 64px;text-align:right">' + hmT3Pct(x.mom, true) + '</span><span style="flex:0 0 78px;text-align:right" class="hm-t3m">전년 ' + (x.yoy == null ? '–' : (x.yoy >= 0 ? '+' : '') + Math.round(x.yoy) + '%') + '</span>'
+      + '<span class="hm-el hm-t3m" style="flex:1 1 160px;text-align:left">' + (names(x.ups) ? '<b style="color:var(--hgf)">▲</b> ' + names(x.ups) : '') + (names(x.downs) ? ' &nbsp;<b style="color:var(--hrf)">▼</b> ' + names(x.downs) : '') + '</span></button>'
+  }).join('')
+  const indCard = '<div class="hm-card"><div class="hm-sb"><span class="hm-tag g" style="font-size:13px;padding:5px 12px">업종 온도</span><span class="hm-sub">업종별 브랜드 검색 합계 · 전월 대비와 변화를 이끈 브랜드 (누르면 그 업종 브랜드 보기)</span></div>'
+    + (indRows || '<div class="hm-sub" style="font-size:13px">수집 전</div>') + '</div>'
+
+  // ⑤ 메뉴·소재 흐름
+  const kTabs = [['menu','메뉴'],['ingredient','소재'],['auto','발굴어']]
+  const kAll = T.ks.filter(function(k){ return k.kind === HM.t3k && !HM.block[k.keyword] }).sort(function(a, b){ return (HM_T3_STAGE_ORD[a.stage] - HM_T3_STAGE_ORD[b.stage]) || ((b.mom || 0) - (a.mom || 0)) })
+  const kRows = kAll.slice(0, HM.t3kmore ? 40 : 8).map(function(k){
+    const note = T.kn[k.kind + '|' + k.keyword]
+    return '<div class="hm-t3row"><div style="flex:1 1 200px;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:15px">' + hmE(k.keyword) + '</b><span class="hm-tag ' + (HM_T3_STAGE[k.stage] || 'n') + '" title="' + hmE(HM_T3_STAGE_TIP[k.stage] || '') + '">' + hmE(k.stage || '') + '</span></div>'
+      + (note ? '<div style="font-size:13px;margin-top:3px"><span class="hm-tag k" style="margin-right:6px">영업 포인트</span>' + hmE(note) + '</div>' : '') + '</div>'
+      + hmT3Heat(k.spark) + '<div class="hm-t3n" style="min-width:92px">' + hmT3Pct(k.mom, true) + '<span class="hm-t3m">전년 ' + (k.yoy == null ? '–' : (k.yoy >= 0 ? '+' : '') + Math.min(Math.round(k.yoy), 99999).toLocaleString() + '%') + '</span></div>' + xBtn(k.keyword) + '</div>'
+  }).join('')
+  const kwCard = '<div class="hm-card"><div class="hm-sb" style="align-items:flex-start"><div><span class="hm-tag r" style="font-size:13px;padding:5px 12px">메뉴 · 소재 흐름</span><div class="hm-sub" style="margin-top:6px">지금 위치: 확산 → 태동 → 계절 → 대중화 → 둔화 순 · 칸은 최근 6개 구간(4주 단위) 검색량 · 숫자는 전월 대비</div></div>'
+    + hmSeg(kTabs, HM.t3k, 'hmT3K') + '</div>'
+    + (kRows || '<div class="hm-sub" style="font-size:13px">' + (HM.t3k === 'auto' ? '뉴스에서 발굴돼 추적 중인 말이 아직 없습니다.' : '수집 전') + '</div>')
+    + (kAll.length > 8 ? '<div style="text-align:right"><button type="button" class="hm-btn n sm" onclick="HM.t3kmore=!HM.t3kmore;hmDrawTrend()">' + (HM.t3kmore ? '줄여 보기' : '더보기 (전체 ' + kAll.length + '개)') + '</button></div>' : '') + '</div>'
+
+  el.innerHTML = '<div class="hm-trend"><div class="hm-sb"><div class="hm-t">외식 트렌드</div><div class="hm-sub">네이버 검색 · 최근 4주 기준' + (T.day ? ' · ' + pvMD(T.day) + ' 수집' : '') + ' · 검색량은 건수가 아니라 상대 지수</div></div>'
+    + noteCard + issueCard + brandCard + '<div class="hm-g2w">' + indCard + kwCard + '</div>'
+    + (canX ? '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="hmKwOpen()">키워드 관리</button></div>' : '') + '</div>'
+}
+// 이달의 메시지 입력 (리더 이상)
+function hmNoteOpen(){
+  if(!isLeader()) return
+  const nt = HM.t3.note, ym = pvYM(), cur = nt && nt.month === ym ? nt : null
+  pvOverlay('<div class="mot">이달의 메시지</div><div class="mos">월간 푸드 트렌드 리포트의 한 줄 메시지와 핵심 흐름을 적습니다. 구성원 첫 화면 트렌드 영역 맨 위에 보입니다.</div>'
+    + '<div class="frow"><label class="flbl" for="hmn-month">기준 월</label><input id="hmn-month" type="month" value="' + hmE(ym) + '" style="width:180px"></div>'
+    + '<div class="frow"><label class="flbl" for="hmn-title">한 줄 메시지 (필수)</label><input id="hmn-title" type="text" maxlength="80" style="width:100%" placeholder="예: 업종 경계를 넘는 메뉴 확장" value="' + hmE(cur ? cur.title : '') + '"></div>'
+    + '<div class="frow"><label class="flbl" for="hmn-body">핵심 흐름 (한 줄에 하나, 3~5줄 권장)</label><textarea id="hmn-body" style="width:100%;height:130px" placeholder="예: 초코가 떡·버거·죽으로 확장 — 익숙한 메뉴에 초코를 입히는 방식">' + hmE(cur ? cur.body || '' : '') + '</textarea></div>'
+    + '<div class="frow"><label class="flbl" for="hmn-link">리포트 주소 (선택)</label><input id="hmn-link" type="url" style="width:100%" placeholder="https://" value="' + hmE(cur ? cur.link || '' : '') + '"></div>'
+    + '<div class="fa"><button class="btn" onclick="document.getElementById(\'pv-ov\').remove()">닫기</button><button class="btn p" id="hmn-save" onclick="hmNoteSave()">저장</button></div>', true)
+}
+async function hmNoteSave(){
+  const month = hmVal('hmn-month').trim(), title = hmVal('hmn-title').trim(), body = hmVal('hmn-body').trim(), link = hmVal('hmn-link').trim()
+  if(!/^\d{4}-\d{2}$/.test(month)){ alert('기준 월을 선택해 주세요.'); return }
+  if(!title){ alert('한 줄 메시지를 적어 주세요.'); return }
+  if(link && !/^https?:\/\//.test(link)){ alert('리포트 주소는 http:// 또는 https:// 로 시작해야 합니다.'); return }
+  const btn = document.getElementById('hmn-save'); if(btn){ btn.disabled = true; btn.textContent = '저장 중…' }
+  const rec = { month: month, title: title, body: body || null, link: link || null, updated_by: pvMe(), updated_at: new Date().toISOString() }
+  const res = await sb.from('trend_notes').upsert(rec, { onConflict: 'month' }).select()
+  if(res.error){ alert('저장 실패: ' + res.error.message); if(btn){ btn.disabled = false; btn.textContent = '저장' } return }
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  if(!HM.t3.note || month >= HM.t3.note.month) HM.t3.note = rec
+  hmDrawTrend()
 }
 
 function setupRealtime(){
