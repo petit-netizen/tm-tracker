@@ -509,6 +509,36 @@ input:focus,select:focus,textarea:focus{border-color:var(--tn-green);box-shadow:
 .hm-rd-nm{width:150px;flex-shrink:0;min-width:0}
 .hm-rd-v{width:84px;text-align:right;flex-shrink:0}
 @media(max-width:640px){#hm-radar .hm-track{display:none}.hm-rd-nm{width:auto;flex:1 1 0}.hm-rd-v{width:70px}}
+
+/* 활동일보 */
+.wrap > .card > #tab-act.sec.active{background:transparent;border:0;border-radius:0;padding:0}
+.hm-card.ac-tile{gap:6px}
+.ar-day{border:1px solid var(--hl);border-radius:6px;margin-top:10px;overflow:hidden;background:var(--hc)}
+.ar-day-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:var(--hs);font-size:13px}
+.ar-day-h b{font-size:14px}
+.ar-tbl{min-width:560px}
+.ar-tbl td{padding:9px 10px}
+.ar-tm{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ar-cks{display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:40px}
+.ar-ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:500;cursor:pointer}
+.ar-ck input{width:16px;height:16px;accent-color:var(--tn-green)}
+.ar-pt{display:grid;grid-template-columns:52px minmax(0,2.4fr) minmax(0,1fr) auto 52px;gap:6px;align-items:center;margin-bottom:6px}
+.ar-pt-l{font-size:12px;font-weight:700;color:var(--hpf)}
+.ar-pt-res{grid-column:2 / -1;font-size:12px;color:var(--hm);display:flex;flex-direction:column;gap:4px}
+.ar-pt-res:empty{display:none}
+.ar-cand{text-align:left;font-family:var(--font);font-size:13px;color:var(--ht);background:var(--hc);border:1px solid var(--hbd);border-radius:6px;padding:7px 10px;cursor:pointer}
+.ar-cand:hover{border-color:var(--tn-green);background:var(--hpt)}
+.ar-rbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.ar-opt{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.ar-note{font-size:13px !important;margin-top:8px}
+.ar-note.ok{color:var(--hpf)}
+.ar-note.warn{color:var(--hrf)}
+.ar-amt{font-size:14px;margin-top:4px}
+.ar-link{background:none;border:0;padding:0;font-family:var(--font);font-size:12px;color:var(--hpf);text-decoration:underline;cursor:pointer}
+.hm-in[readonly]{background:var(--hs) !important}
+.hm-in:disabled{opacity:.55}
+@media(max-width:640px){.ar-pt{grid-template-columns:1fr 1fr}.ar-pt-l{grid-column:1 / -1}.ar-pt .ar-addr{grid-column:1 / -1}.ar-opt{margin-left:0}}
+#arf-fuelsec > .ac-sec{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -557,6 +587,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tn-green);box-shadow:
       <button class="tb" id="tbtn-staff" data-tab="staff" onclick="showTab('staff')">인력관리</button>
       <button class="tb" id="tbtn-db" data-tab="db" onclick="showTab('db')">DB관리</button>
       <button class="tb" id="tbtn-partner" data-tab="partner" onclick="showTab('partner')" style="display:none">협력사 방문</button>
+      <button class="tb" id="tbtn-act" data-tab="act" onclick="showTab('act')" style="display:none">활동일보</button>
       <button class="tb" id="tbtn-acct" data-tab="acct" onclick="showTab('acct')" style="display:none">거래처·재계약</button>
       <button class="tb" id="tbtn-radar" data-tab="radar" onclick="showTab('radar')" style="display:none">프랜차이즈 레이더</button>
       <button class="tb" id="tbtn-admin" data-tab="admin" onclick="showTab('admin')" style="display:none">권한·승인</button>
@@ -567,6 +598,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--tn-green);box-shadow:
     <div id="tab-staff" class="sec" data-tab="staff"></div>
     <div id="tab-db" class="sec" data-tab="db"></div>
     <div id="tab-partner" class="sec" data-tab="partner"></div>
+    <div id="tab-act" class="sec" data-tab="act"></div>
     <div id="tab-acct" class="sec" data-tab="acct"></div>
     <div id="tab-radar" class="sec" data-tab="radar"></div>
     <div id="tab-admin" class="sec" data-tab="admin"></div>
@@ -1057,6 +1089,8 @@ function applyTabVisibility(){
   if(pvb) pvb.style.display = isLoggedIn() ? '' : 'none'
   const acb = document.getElementById('tbtn-acct')   // 거래처·재계약: 로그인한 승인 사용자 전체 (구성원은 본인 거래처만 보임)
   if(acb) acb.style.display = isLoggedIn() ? '' : 'none'
+  const arb = document.getElementById('tbtn-act')   // 활동일보: 로그인한 승인 사용자 전체 (구성원은 본인 활동만 보임)
+  if(arb) arb.style.display = isLoggedIn() ? '' : 'none'
   const adm = document.getElementById('tbtn-admin')
   if(adm) adm.style.display = isAdmin() ? '' : 'none'
 }
@@ -1353,6 +1387,7 @@ async function pushConfigSnapshot(){
         customOff: (typeof CUSTOM_OFF_DAYS!=='undefined'?CUSTOM_OFF_DAYS:[]),
         campaignStart: (typeof CAMPAIGN_START!=='undefined'?CAMPAIGN_START:null),
         v2: (typeof V2!=='undefined' && V2 ? { start: V2.start || '', priority: V2.priority || [], small: (typeof v2Small==='function' ? v2Small() : 5) } : null),   // 2.0 시작일·우선 배정 (hm_v2)
+        act: (typeof arCfgOut==='function' ? arCfgOut() : null),   // 활동일보 설정: 카테고리·유류 단가·기본 출발지 (hm_act)
         updatedAt: new Date().toISOString()
       },
       updated_at: new Date().toISOString()
@@ -1686,6 +1721,7 @@ async function loadConfigSnapshot(){
     if(Array.isArray(snap.customOff)){ CUSTOM_OFF_DAYS = snap.customOff }
     if(snap.campaignStart){ CAMPAIGN_START = snap.campaignStart }
     if(snap.v2 && typeof snap.v2==='object' && typeof V2!=='undefined'){ V2.start = snap.v2.start || ''; V2.priority = Array.isArray(snap.v2.priority) ? snap.v2.priority : []; if(+snap.v2.small >= 1) V2.small = +snap.v2.small; V2._ps = null }
+    if(snap.act && typeof arCfgApply==='function') arCfgApply(snap.act)
     if(typeof refreshOrgDerived==='function') refreshOrgDerived()
     const _teamNames = (ORG.divisions||[]).flatMap(function(d){ return (d.teams||[]).map(function(t){ return t.name+'('+ (t.members||[]).length +'명)' }) })
     console.log('[조직] 스냅샷 로드 완료 · 팀:', _teamNames.join(', '))
@@ -1768,6 +1804,7 @@ function reRenderActive(){
   if(t==='radar') return renderRadar()
   if(t==='partner') return renderPartner()
   if(t==='acct') return renderAcct()
+  if(t==='act') return renderAct()
   renderTeam(t)  // 동적 팀 탭
 }
 
@@ -1820,6 +1857,10 @@ function showTab(t){
     alert('협력사 방문은 로그인 후 사용할 수 있습니다.')
     _activateTab('all'); renderAll(); return
   }
+  if(t==='act' && !isLoggedIn()){
+    alert('활동일보는 로그인 후 사용할 수 있습니다.')
+    _activateTab('all'); renderAll(); return
+  }
   if(t==='acct' && !isLoggedIn()){
     alert('거래처·재계약은 로그인 후 사용할 수 있습니다.')
     _activateTab('all'); renderAll(); return
@@ -1830,7 +1871,7 @@ function showTab(t){
   }
   _activateTab(t)
   const _sb = document.getElementById('team-subbar')
-  const _named = (t==='all'||t==='cum'||t==='tmlog'||t==='staff'||t==='db'||t==='admin'||t==='radar'||t==='partner'||t==='acct')
+  const _named = (t==='all'||t==='cum'||t==='tmlog'||t==='staff'||t==='db'||t==='admin'||t==='radar'||t==='partner'||t==='acct'||t==='act')
   if(_sb) _sb.style.display = _named ? 'none' : _sb.style.display
   if(t==='all') renderAll()
   else if(t==='cum') renderCum()
@@ -1841,6 +1882,7 @@ function showTab(t){
   else if(t==='radar') renderRadar()
   else if(t==='partner') renderPartner()
   else if(t==='acct') renderAcct()
+  else if(t==='act') renderAct()
   else { renderTeamSubbar(t); renderTeam(t) }   // 동적 팀 탭 (팀별 허브)
 }
 
@@ -8473,6 +8515,524 @@ async function v2Apply(){
 }
 // 인력관리 탭을 그릴 때 2.0 칸을 덧붙임
 if(typeof renderStaff === 'function'){ const _v2RenderStaff = renderStaff; renderStaff = function(){ const r = _v2RenderStaff.apply(this, arguments); try{ v2Panel() }catch(e){ console.warn('2.0 설정 칸 표시 실패', e) } return r } }
+
+// ════════════════ 활동일보 (activity_reports) ════════════════
+// 함수 접두어 ar*, 상태 객체 AR, 설정 ACT. 스키마: activity_schema.sql
+//  - i-solution "새 업무: 기본" 화면의 칸을 그대로 받음 (업무유형·관련항목·상세 일정·활동 보고·후속 약속·주유비·시스템 정보)
+//  - 운행거리는 DB 함수(ar_route)가 네이버 지도 API로 계산. 화면은 주소만 보내고, 저장되는 거리는 서버 계산 기록과 맞아야 함
+//  - 구성원: 본인 활동만 / 리더 이상: 범위 내 구성원 활동 열람·수정 / 유관부서: 열람만 (DB 규칙도 같은 기준)
+//  - 주유비 '제출' 뒤에는 구성원이 고칠 수 없음. 리더 이상이 제출 취소
+//  ⚠ 입력 중인 칸을 다시 그리지 말 것 (한글 입력이 끊김) — 경유지 추가·삭제, 업무유형 변경은 해당 부분만 손댐
+var ACT = {
+  cats: { '외근':['기존고객 미팅','신규 미팅','협력사 방문','기타'], '내근':['제안서 작성','회의','기타'], '계획':['기존고객 미팅','신규 미팅','협력사 방문','기타'] },
+  fuel: { '휘발유':null, '경유':289, 'LPG':null, '전기':null },   // 유류유형별 단가(원/km). 관리자가 화면에서 고침
+  base: ''                                                         // 기본 출발지 (처음 쓰는 구성원에게 채워 줌)
+}
+const AR = { rows:[], loaded:false, loading:false, err:'', at:0, ym:'', _ym:'', ma:'', f:'all', q:'', links:[], last:null, _calc:null, _manual:false, _tAuto:false, _kAuto:false, _rk:0, _cand:{}, _old:null }
+const AR_TYPES = ['외근','내근','계획']
+const AR_TTONE = { '외근':'g', '내근':'b', '계획':'y' }
+const AR_KINDS = ['기존고객','신규고객']
+const AR_OPTS = [['traoptimal','실시간 최적'],['trafast','실시간 빠른 길'],['tracomfort','실시간 편한 길'],['traavoidtoll','무료 도로 우선'],['traavoidcaronly','자동차 전용 도로 회피']]
+const AR_FUEL_DAYS = 7     // 주유비 신청 가능 기간: 활동일 + 7일 (i-solution 화면 기준)
+const AR_VIA_MAX = 5       // 경유지 최대 (네이버 지도 Directions 5)
+const AR_COLS = ['일자','담당자','팀','업무유형','카테고리','동행여부','주간보고 포함','고객','고객 유형','영업기회','공공데이터','시작일','종료일','종일 업무','시작 시간','종료 시간','미리 알림','제목','설명',
+  '후속 약속 등록','후속 약속 마감일','후속 약속 제목','후속 약속 내용','출발지','경유지','도착지','운행거리(km)','거리 기준','수정 거리(km)','유류유형','단가(원/km)','주유비(원)','주유비 처리상태','담당자 키맨','관련 항목']
+
+function arCfgApply(c){
+  if(!c || typeof c !== 'object') return
+  if(c.cats && typeof c.cats === 'object') AR_TYPES.forEach(function(t){ if(Array.isArray(c.cats[t]) && c.cats[t].length) ACT.cats[t] = c.cats[t].map(String) })
+  if(c.fuel && typeof c.fuel === 'object'){ const f = {}; Object.keys(c.fuel).forEach(function(k){ const n = c.fuel[k]; f[k] = (n === '' || n == null || !isFinite(+n)) ? null : +n }); if(Object.keys(f).length) ACT.fuel = f }
+  if(typeof c.base === 'string') ACT.base = c.base
+}
+function arCfgOut(){ return { cats: ACT.cats, fuel: ACT.fuel, base: ACT.base || '' } }
+function arYM(){ return AR.ym || pvYM() }
+function arCanAll(){ return isLeader() }
+function arCanEdit(){ return isLeader() && CURRENT_USER && CURRENT_USER.role !== 'related_dept' }
+function arMine(){ return pvMe() }
+function arScope(){ return arCanAll() ? pvScopeMembers() : (arMine() ? [arMine()] : []) }
+function arRows(){
+  const sc = arScope(), all = arCanAll() && seesAllDivisions(), me = arMine()
+  return AR.rows.filter(function(r){ return all || r.ma_name === me || sc.indexOf(r.ma_name) >= 0 })
+}
+function arRange(ym){ const p = ym.split('-').map(Number), last = new Date(p[0], p[1], 0).getDate(); return [ym + '-01', ym + '-' + String(last).padStart(2, '0')] }
+function arShift(ym, n){ const p = ym.split('-').map(Number), d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') }
+function arAddDays(ds, n){ const p = ds.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+function arDow(ds){ const p = ds.split('-').map(Number); return '일월화수목금토'[new Date(p[0], p[1] - 1, p[2]).getDay()] }
+function arKm(n){ return n == null ? '–' : Number(n).toFixed(2) }
+function arWon(n){ return n == null ? '–' : Math.round(Number(n)).toLocaleString() }
+function arDist(r){ return (r.adj_km != null && Number(r.adj_km) > 0) ? Number(r.adj_km) : (r.distance_km != null ? Number(r.distance_km) : null) }
+function arHM(t){ return t ? String(t).slice(0, 5) : '' }
+function arPtsOf(r){ return Array.isArray(r && r.route) ? r.route : [] }
+function arSig(pts, opt){ return JSON.stringify([(pts || []).filter(function(p){ return p && String(p.addr || '').trim() }).map(function(p){ return String(p.addr).trim() }), opt || 'traoptimal']) }
+function arApiMsg(m){
+  m = String(m || '')
+  if(/NO_KEY/.test(m)) return '네이버 지도 인증 정보가 아직 등록되지 않았습니다. 관리자에게 알려 주세요.'
+  if(/API_AUTH/.test(m)) return '네이버 지도 인증에 실패했습니다. 관리자에게 알려 주세요.'
+  if(/API_QUOTA/.test(m)) return '네이버 지도 사용 한도를 넘었거나 해당 API가 선택되지 않았습니다. 관리자에게 알려 주세요.'
+  if(/Could not find the function|PGRST202|does not exist|extensions\.http/i.test(m)) return '거리 계산 기능이 아직 설치되지 않았습니다. 관리자에게 알려 주세요.'
+  if(/timeout|timed out|API_DOWN/i.test(m)) return '네이버 지도가 응답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'
+  return m.replace(/^[A-Z_]+:\s*/, '') || '알 수 없는 오류'
+}
+
+async function arLoad(force){
+  if(AR.loading) return
+  const ym = arYM()
+  if(AR.loaded && !force && AR._ym === ym && Date.now() - AR.at < 60000) return
+  AR.loading = true
+  try{
+    const rg = arRange(ym); let out = [], from = 0
+    for(;;){
+      const res = await sb.from('activity_reports').select('*').gte('start_date', rg[0]).lte('start_date', rg[1]).order('start_date').order('id').range(from, from + 999)
+      if(res.error) throw res.error
+      out = out.concat(res.data || [])
+      if(!res.data || res.data.length < 1000) break
+      from += 1000
+    }
+    AR.rows = out; AR._ym = ym
+    const me = arMine()
+    if(me){
+      // 거리를 계산한 내 최근 외근 1건: 출발지·유류유형 기본값 / TM 기록과 이어진 활동 목록
+      const a = await sb.from('activity_reports').select('*').eq('ma_name', me).not('distance_km', 'is', null).order('id', { ascending:false }).limit(1)
+      AR.last = (a.data && a.data[0]) || null
+      const b = await sb.from('activity_reports').select('id,tm_log_id').eq('ma_name', me).not('tm_log_id', 'is', null)
+      AR.links = (b.data || []).map(function(x){ return String(x.tm_log_id) })
+    }
+    AR.loaded = true; AR.err = ''; AR.at = Date.now()
+  }catch(e){ AR.err = String(e && e.message || e); throw e }
+  finally{ AR.loading = false }
+}
+function arRetry(){ AR.err = ''; AR.loaded = false; renderAct() }
+function arMonth(n){ AR.ym = n === 0 ? pvYM() : arShift(arYM(), n); AR.err = ''; renderAct() }
+// 미팅 약속으로 끝난 내 TM 중 아직 활동으로 등록하지 않은 것 (최근 45일)
+function arTmPending(){
+  const me = arMine(); if(!me || !pvIsMember(me) || typeof CACHE === 'undefined' || !Array.isArray(CACHE.logs)) return []
+  const from = arAddDays(pvToday(), -45)
+  return CACHE.logs.filter(function(l){ return l.ma_name === me && l.call_purpose === '미팅 약속' && l.log_date >= from && AR.links.indexOf(String(l.id)) < 0 })
+    .sort(function(a, b){ return a.log_date < b.log_date ? 1 : -1 })
+}
+
+function renderAct(){
+  const el = document.getElementById('tab-act'); if(!el) return
+  if(!isLoggedIn()){ el.innerHTML = ''; return }
+  const ym = arYM(), fresh = AR.loaded && AR._ym === ym
+  if(!fresh && !AR.loading && !AR.err) arLoad().then(renderAct).catch(function(e){ console.warn('활동일보 로드 실패', e); renderAct() })
+  if(!fresh){
+    el.innerHTML = '<div class="hm"><div class="hm-card"><div class="hm-t">활동일보</div><div class="hm-sub" style="font-size:13px">' + (AR.err
+      ? '활동일보 데이터를 불러오지 못했습니다. 활동일보 표(activity_reports)가 아직 만들어지지 않았을 수 있습니다.<br><span style="word-break:break-all">' + hmE(AR.err) + '</span><div style="margin-top:10px"><button type="button" class="hm-btn n sm" onclick="arRetry()">다시 불러오기</button></div>'
+      : '불러오는 중…') + '</div></div></div>'
+    return
+  }
+  const sc = arScope(), lead = arCanAll(), me = arMine(), today = pvToday()
+  const rows = arRows().filter(function(r){ return !AR.ma || r.ma_name === AR.ma })
+  const cnt = function(t){ return rows.filter(function(r){ return r.work_type === t }).length }
+  const out = rows.filter(function(r){ return r.work_type === '외근' })
+  const km = out.reduce(function(s, r){ return s + (arDist(r) || 0) }, 0), won = out.reduce(function(s, r){ return s + (r.fuel_amount || 0) }, 0)
+  const sub = out.filter(function(r){ return r.fuel_status === '제출' }).length, draft = out.filter(function(r){ return r.fuel_status !== '제출' && r.distance_km != null }).length
+  const noKm = out.filter(function(r){ return r.distance_km == null && arPtsOf(r).filter(function(p){ return p.role === 'via' && p.addr }).length > 0 }).length
+  const oldPlan = rows.filter(function(r){ return r.work_type === '계획' && r.start_date < today }).length
+  const tmP = arTmPending()
+  const tile = function(name, v, unit, subt, tone){ return '<div class="hm-card ac-tile"><span class="hm-sub">' + name + '</span><span class="hm-big">' + v + '<small>' + unit + '</small></span><span class="hm-tag ' + tone + '" style="align-self:flex-start">' + subt + '</span></div>' }
+  const p = ym.split('-'), who = lead ? '범위 내 구성원 ' + sc.length + '명' : hmE(me)
+  let h = '<div class="hm"><div class="hm-top"><div><div class="hm-date">활동일보 · ' + who + '</div><div class="hm-h">' + (+p[0]) + '년 ' + (+p[1]) + '월 활동 ' + rows.length + '건' + (km ? ' · 이동 ' + arKm(km) + 'km' : '') + '</div></div>'
+    + '<div class="hm-chips"><button type="button" class="hm-btn n sm" aria-label="이전 달" onclick="arMonth(-1)">◀ 이전 달</button>' + (ym !== pvYM() ? '<button type="button" class="hm-btn n sm" onclick="arMonth(0)">이번 달</button>' : '')
+    + '<button type="button" class="hm-btn n sm" aria-label="다음 달" onclick="arMonth(1)">다음 달 ▶</button>'
+    + (rows.length ? '<button type="button" class="hm-btn n sm" onclick="arExport()">엑셀로 내려받기</button>' : '')
+    + (arCanEdit() || pvIsMember(me) ? '<button type="button" class="hm-btn sm" onclick="arEdit()">활동 등록</button>' : '') + '</div></div>'
+  h += '<div class="hm-g4">' + tile('활동', rows.length, '건', '외근 ' + cnt('외근') + ' · 내근 ' + cnt('내근') + ' · 계획 ' + cnt('계획'), 'n')
+    + tile('이동거리 합계', arKm(km), 'km', '외근 ' + out.filter(function(r){ return r.distance_km != null }).length + '건 기준', 'n')
+    + tile('주유비 합계', arWon(won), '원', '제출 ' + sub + '건 · 작성중 ' + draft + '건', draft ? 'y' : 'n')
+    + tile('확인 필요', noKm + oldPlan + tmP.length, '건', '거리 미계산 ' + noKm + ' · 지난 계획 ' + oldPlan + (pvIsMember(me) ? ' · 미팅 미등록 ' + tmP.length : ''), (noKm + oldPlan + tmP.length) ? 'r' : 'n') + '</div>'
+  if(tmP.length){
+    h += '<div class="hm-card"><div class="hm-t">미팅 약속을 잡은 TM — 활동 미등록 ' + tmP.length + '건</div><div class="hm-sub" style="font-size:13px">미팅 예정일을 넣어 \'계획\'으로 등록해 두고, 다녀온 뒤 \'외근\'으로 바꾸면 활동일보에 포함됩니다.</div><div class="ar-tm">'
+      + tmP.slice(0, 8).map(function(l){ return '<div class="hm-bf-item"><span class="hm-t3m">' + pvMD(l.log_date) + '</span><b style="min-width:0">' + hmE(l.company || '') + '</b><span class="hm-sub" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + hmE(l.consult_detail || '') + '</span>'
+        + '<button type="button" class="hm-btn b sm" onclick="arFromTm(\'' + hmE(String(l.id)) + '\')">활동 등록</button></div>' }).join('') + '</div></div>'
+  }
+  const opt = function(v, t, cur){ return '<option value="' + hmE(v) + '"' + (cur === v ? ' selected' : '') + '>' + hmE(t) + '</option>' }
+  h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">일자별 활동</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    + (lead ? '<select class="hm-sel" aria-label="담당자" onchange="AR.ma=this.value;renderAct()"><option value="">담당 전체</option>' + sc.map(function(m){ return opt(m, m, AR.ma) }).join('') + '</select>' : '')
+    + '<select class="hm-sel" aria-label="업무유형" onchange="AR.f=this.value;arList()">' + opt('all', '업무유형 전체', AR.f) + AR_TYPES.map(function(t){ return opt(t, t, AR.f) }).join('') + opt('weekly', '주간보고 포함', AR.f) + '</select>'
+    + '<input class="hm-in" id="ar-q" style="width:200px" placeholder="제목 · 고객 검색" aria-label="제목 · 고객 검색" value="' + hmE(AR.q) + '" oninput="AR.q=this.value;arList()"></div></div><div id="ar-list"></div></div>'
+  if(isAdmin()) h += arCfgCard()
+  el.innerHTML = h + '</div>'
+  arList()
+}
+function arList(){
+  const box = document.getElementById('ar-list'); if(!box) return
+  const q = String(AR.q || '').toLowerCase().replace(/\s/g, ''), lead = arCanAll(), me = arMine(), today = pvToday(), canEdit = arCanEdit()
+  const base = arRows().filter(function(r){ return !AR.ma || r.ma_name === AR.ma })
+  const rows = base.filter(function(r){
+    if(AR.f === 'weekly'){ if(!r.in_weekly) return false } else if(AR.f !== 'all' && r.work_type !== AR.f) return false
+    if(q && (String(r.title || '') + String(r.client_name || '')).toLowerCase().replace(/\s/g, '').indexOf(q) < 0) return false
+    return true
+  })
+  AR._v = rows
+  if(!rows.length){
+    box.innerHTML = '<div class="hm-info">' + (base.length ? '조건에 맞는 활동이 없습니다.' : '<b>이 달에 등록된 활동이 없습니다.</b><br><span class="hm-sub">\'활동 등록\'으로 외근·내근·계획을 기록하세요. 외근은 출발지·경유지·도착지를 넣으면 네이버 지도 기준 운행거리가 계산됩니다.</span>') + '</div>'
+    return
+  }
+  const groups = {}, keys = []
+  rows.forEach(function(r){ const k = r.start_date + '|' + r.ma_name; if(!groups[k]){ groups[k] = []; keys.push(k) } groups[k].push(r) })
+  keys.sort(function(a, b){ return a < b ? 1 : -1 })
+  box.innerHTML = keys.map(function(k){
+    const g = groups[k], ds = g[0].start_date, ma = g[0].ma_name
+    const day = base.filter(function(r){ return r.start_date === ds && r.ma_name === ma && r.work_type === '외근' })      // 걸러 보기와 상관없이 그날 외근 전체
+    const km = day.reduce(function(s, r){ return s + (arDist(r) || 0) }, 0), won = day.reduce(function(s, r){ return s + (r.fuel_amount || 0) }, 0)
+    const ready = day.filter(function(r){ return r.fuel_status !== '제출' && r.distance_km != null }).length, done = day.filter(function(r){ return r.fuel_status === '제출' }).length
+    const due = arAddDays(ds, AR_FUEL_DAYS), mineOrEdit = canEdit || ma === me
+    let st = ''
+    if(day.length){
+      if(done && !ready) st = '<span class="hm-tag g">주유비 제출</span>'
+      else if(ready) st = '<span class="hm-tag ' + (today > due ? 'r' : 'y') + '">주유비 작성중' + (today > due ? ' · 신청 기간 지남' : ' · ' + pvMD(due) + '까지') + '</span>'
+    }
+    return '<div class="ar-day"><div class="ar-day-h"><div><b>' + pvMD(ds) + ' (' + arDow(ds) + ')</b>' + (lead ? ' · ' + hmE(ma) : '') + ' · 일일보고 <span class="hm-sub">활동 ' + g.length + '건' + (ready + done ? ' · 총 거리 ' + arKm(km) + 'km · 주유비 ' + arWon(won) + '원' : '') + '</span></div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' + st
+      + (ready && mineOrEdit ? '<button type="button" class="hm-btn sm" onclick="arSubmitDay(\'' + ds + '\',\'' + hmE(ma).replace(/'/g, '&#39;') + '\')">주유비 제출</button>' : '')
+      + (done && canEdit ? '<button type="button" class="hm-btn o sm" onclick="arUnsubmit(\'' + ds + '\',\'' + hmE(ma).replace(/'/g, '&#39;') + '\')">제출 취소</button>' : '') + '</div></div>'
+      + '<div class="ac-wrap"><table class="ac-tbl ar-tbl"><tbody>' + g.map(function(r){
+        const pts = arPtsOf(r).filter(function(p){ return p.addr }), via = pts.filter(function(p){ return p.role === 'via' })
+        const route = r.work_type === '외근' && pts.length >= 2 ? hmE((pts[0].addr || '').split(' ').slice(0, 2).join(' ')) + ' → ' + (via.length ? via.map(function(p){ return hmE((p.addr || '').split(' ').slice(0, 2).join(' ')) }).join(' → ') + ' → ' : '') + hmE((pts[pts.length - 1].addr || '').split(' ').slice(0, 2).join(' ')) : ''
+        const time = r.all_day ? '종일' : [arHM(r.start_time), arHM(r.end_time)].filter(Boolean).join('~')
+        return '<tr><td style="width:64px"><span class="hm-tag ' + (AR_TTONE[r.work_type] || 'n') + '">' + hmE(r.work_type) + '</span></td>'
+          + '<td><b>' + hmE(r.title) + '</b><div class="ac-sub">' + [r.client_name, r.category, time, r.accompany ? '동행' : '', r.in_weekly ? '주간보고' : '', r.end_date !== r.start_date ? pvMD(r.end_date) + '까지' : ''].filter(Boolean).map(hmE).join(' · ') + '</div>'
+          + (route ? '<div class="ac-sub">' + route + '</div>' : '') + '</td>'
+          + '<td class="num">' + (r.work_type === '외근' ? (r.distance_km != null ? arKm(arDist(r)) + 'km' + (r.distance_src === 'manual' ? '<div class="ac-sub">직접 입력</div>' : '') + (r.adj_km != null && Number(r.adj_km) > 0 ? '<div class="ac-sub">수정 거리</div>' : '') : '<span class="hm-sub">거리 없음</span>') : '') + '</td>'
+          + '<td class="num">' + (r.work_type === '외근' && r.fuel_amount != null ? arWon(r.fuel_amount) + '원' : '') + (r.work_type === '외근' && r.fuel_status === '제출' ? '<div class="ac-sub">제출</div>' : '') + '</td>'
+          + '<td style="width:60px"><button type="button" class="hm-btn b sm" onclick="arEdit(' + r.id + ')">열기</button></td></tr>'
+      }).join('') + '</tbody></table></div></div>'
+  }).join('')
+}
+
+// ── 등록·수정 창 ──
+function arPtRow(role, p){
+  const k = ++AR._rk, lab = role === 'start' ? '출발지' : role === 'end' ? '도착지' : '경유지'
+  p = p || {}
+  return '<div class="ar-pt" data-role="' + role + '" id="arp-' + k + '"><span class="ar-pt-l">' + lab + '</span>'
+    + '<input class="hm-in ar-addr" placeholder="도로명 주소 (예: 서울 마포구 월드컵북로54길 25)" aria-label="' + lab + ' 주소" value="' + hmE(p.addr || '') + '" oninput="arRouteDirty()">'
+    + '<input class="hm-in ar-memo" placeholder="비고" aria-label="' + lab + ' 비고" value="' + hmE(p.memo || '') + '">'
+    + '<button type="button" class="hm-btn n sm" onclick="arFind(' + k + ')">주소 찾기</button>'
+    + (role === 'via' ? '<button type="button" class="hm-btn o sm" aria-label="경유지 삭제" onclick="arPtDel(' + k + ')">삭제</button>' : '<span></span>')
+    + '<div class="ar-pt-res" id="arp-res-' + k + '">' + (p.road && p.road !== p.addr ? '인식된 주소: ' + hmE(p.road) : '') + '</div></div>'
+}
+function arPts(){
+  return Array.prototype.map.call(document.querySelectorAll('#arf-route .ar-pt'), function(e){
+    return { role: e.getAttribute('data-role'), addr: String(e.querySelector('.ar-addr').value || '').trim(), memo: String(e.querySelector('.ar-memo').value || '').trim(), _el: e }
+  })
+}
+function arNote(msg, tone){ const n = document.getElementById('arf-note'); if(n){ n.className = 'hm-sub ar-note' + (tone ? ' ' + tone : ''); n.textContent = msg || '' } }
+function arRouteDirty(){
+  const kmEl = document.getElementById('arf-km'); if(!kmEl || AR._manual) return
+  const sig = arSig(arPts(), hmVal('arf-opt'))
+  const okNew = AR._calc && AR._calc.sig === sig, okOld = AR._old && AR._old.distance_km != null && AR._old.distance_src !== 'manual' && arSig(arPtsOf(AR._old), AR._old.route_option) === sig
+  if(okNew){ kmEl.value = arKm(AR._calc.km); arNote(AR._calc.note, 'ok') }
+  else if(okOld){ kmEl.value = arKm(AR._old.distance_km); arNote('저장된 거리 (네이버 지도 기준)', 'ok') }
+  else { if(kmEl.value) arNote('경로가 바뀌었습니다. \'거리 계산\'을 다시 눌러 주세요.', 'warn'); kmEl.value = '' }
+  arAmt()
+}
+function arPtAdd(){
+  const box = document.getElementById('arf-route'); if(!box) return
+  if(box.querySelectorAll('.ar-pt[data-role="via"]').length >= AR_VIA_MAX){ alert('경유지는 ' + AR_VIA_MAX + '곳까지 넣을 수 있습니다.'); return }
+  const end = box.querySelector('.ar-pt[data-role="end"]')
+  end.insertAdjacentHTML('beforebegin', arPtRow('via'))
+  const a = end.previousElementSibling.querySelector('.ar-addr'); if(a) a.focus()
+}
+function arPtDel(k){ const e = document.getElementById('arp-' + k); if(e) e.remove(); arRouteDirty() }
+function arSameAsStart(){
+  const box = document.getElementById('arf-route'); if(!box) return
+  const s = box.querySelector('.ar-pt[data-role="start"] .ar-addr'), e = box.querySelector('.ar-pt[data-role="end"] .ar-addr')
+  if(s && e){ e.value = s.value; arRouteDirty() }
+}
+async function arFind(k){
+  const row = document.getElementById('arp-' + k), box = document.getElementById('arp-res-' + k); if(!row || !box) return
+  const q = String(row.querySelector('.ar-addr').value || '').trim()
+  if(q.length < 2){ box.textContent = '주소나 장소 이름을 두 글자 이상 넣고 눌러 주세요.'; return }
+  box.textContent = '찾는 중…'
+  const res = await sb.rpc('ar_geo', { p_q: q })
+  if(res.error){ box.textContent = arApiMsg(res.error.message); return }
+  const list = Array.isArray(res.data) ? res.data : []
+  AR._cand[k] = list
+  if(!list.length){ box.textContent = '찾은 주소가 없습니다. 도로명 주소(시·구·도로명·번호)로 넣어 보세요.'; return }
+  box.innerHTML = list.map(function(c, i){ return '<button type="button" class="ar-cand" onclick="arPick(' + k + ',' + i + ')">' + (c.name ? '<b>' + hmE(c.name) + '</b> · ' : '') + hmE(c.road || c.jibun || '') + (c.road && c.jibun ? ' <span class="hm-sub">(' + hmE(c.jibun) + ')</span>' : '') + '</button>' }).join('')
+}
+function arPick(k, i){
+  const row = document.getElementById('arp-' + k), box = document.getElementById('arp-res-' + k), c = (AR._cand[k] || [])[i]; if(!row || !c) return
+  row.querySelector('.ar-addr').value = c.road || c.jibun || ''
+  const m = row.querySelector('.ar-memo'); if(c.name && m && !m.value) m.value = c.name
+  box.textContent = ''
+  arRouteDirty()
+}
+async function arCalc(){
+  const all = arPts(), pts = all.filter(function(p){ return p.addr || p.role !== 'via' }), opt = hmVal('arf-opt') || 'traoptimal'
+  if(!pts[0].addr || !pts[pts.length - 1].addr){ alert('출발지와 도착지 주소를 넣어 주세요.'); return }
+  const btn = document.getElementById('arf-calc'); if(btn){ btn.disabled = true; btn.textContent = '계산 중…' }
+  let res
+  try{ res = await sb.rpc('ar_route', { p_points: pts.map(function(p){ return { addr: p.addr } }), p_option: opt }) }
+  catch(e){ res = { error: { message: String(e && e.message || e) } } }
+  if(btn){ btn.disabled = false; btn.textContent = '거리 계산' }
+  if(res.error || !res.data){ arNote(arApiMsg(res.error ? res.error.message : '응답이 없습니다') + ' 급하면 \'직접 입력\'으로 거리를 넣을 수 있습니다.', 'warn'); return }
+  const d = res.data
+  if(!d.ok){
+    arNote(d.error || '거리를 계산하지 못했습니다.', 'warn')
+    if(d.index != null && pts[d.index]){ const a = pts[d.index]._el.querySelector('.ar-addr'); if(a) a.focus() }
+    return
+  }
+  const hh = Math.floor((d.duration_min || 0) / 60), mm = (d.duration_min || 0) % 60
+  AR._manual = false
+  AR._calc = { km: Number(d.km), calc_id: d.calc_id, duration_min: d.duration_min, at: d.at || new Date().toISOString(), points: d.points || [], sig: arSig(pts, opt),
+    note: '네이버 지도 기준 ' + arKm(d.km) + 'km · 약 ' + (hh ? hh + '시간 ' : '') + mm + '분' + (d.toll ? ' · 통행료 약 ' + arWon(d.toll) + '원' : '') }
+  pts.forEach(function(p, i){ const rd = d.points && d.points[i] && d.points[i].road, b = p._el.querySelector('.ar-pt-res'); if(b) b.textContent = rd && rd !== p.addr ? '인식된 주소: ' + rd : '' })
+  const kmEl = document.getElementById('arf-km'); if(kmEl){ kmEl.readOnly = true; kmEl.value = arKm(d.km) }
+  arNote(AR._calc.note, 'ok'); arAmt()
+}
+function arManual(){
+  const kmEl = document.getElementById('arf-km'); if(!kmEl) return
+  AR._manual = true; AR._calc = null; kmEl.readOnly = false; kmEl.focus()
+  arNote('직접 넣은 거리는 목록에 \'직접 입력\'으로 표시됩니다.', 'warn')
+}
+function arAmt(){
+  const box = document.getElementById('arf-amt'); if(!box) return
+  const ft = hmVal('arf-fuel'), adj = acNum(hmVal('arf-adj')), km0 = acNum(hmVal('arf-km'))
+  const km = (adj != null && !isNaN(adj) && adj > 0) ? adj : km0
+  const old = AR._old, price = (old && old.fuel_type === ft && old.unit_price != null && old.distance_km != null && Number(old.distance_km) === km0) ? Number(old.unit_price) : ACT.fuel[ft]
+  if(!ft){ box.textContent = '유류유형을 고르면 금액이 계산됩니다.'; return }
+  if(price == null){ box.textContent = '단가 미설정 (' + ft + ') — 관리자가 단가를 넣으면 금액이 계산됩니다.'; return }
+  if(km == null || isNaN(km)){ box.textContent = '단가 ' + arWon(price) + '원/km'; return }
+  box.innerHTML = '단가 ' + arWon(price) + '원/km × ' + arKm(km) + 'km = <b>' + arWon(Math.round(km * price)) + '원</b>'
+}
+function arTypeChg(){
+  const t = hmVal('arf-type'), sec = document.getElementById('arf-fuelsec'), cat = document.getElementById('arf-cat')
+  if(sec) sec.style.display = t === '외근' ? '' : 'none'
+  if(cat){ const cur = cat.value, list = ACT.cats[t] || []; cat.innerHTML = '<option value="">--없음--</option>' + list.map(function(c){ return '<option' + (c === cur ? ' selected' : '') + '>' + hmE(c) + '</option>' }).join('') }
+  arAutoTitle()
+}
+function arAutoTitle(){
+  const kEl = document.getElementById('arf-kind'), c = hmVal('arf-client')
+  if(AR._kAuto && kEl && c){ const n = acNorm(c), has = (typeof AC !== 'undefined' && AC.rows || []).some(function(x){ return acNorm(x.client_name) === n }); kEl.value = has ? '기존고객' : '신규고객' }
+  if(!AR._tAuto) return
+  const t = document.getElementById('arf-title'); if(t) t.value = '[' + hmVal('arf-type') + '] ' + (c ? c + ' 미팅' : '')
+}
+function arDayChg(){ const e = document.getElementById('arf-ed'), s = hmVal('arf-sd'); if(e && s && (!e.value || e.value < s)) e.value = s }
+function arAllDay(){ const on = document.getElementById('arf-allday').checked; ['arf-st', 'arf-et'].forEach(function(i){ const e = document.getElementById(i); if(e) e.disabled = on }) }
+function arRemind(){ const on = document.getElementById('arf-rmon').checked, e = document.getElementById('arf-rm'); if(e) e.disabled = !on }
+function arFollow(){ const on = document.getElementById('arf-fon').checked; ['arf-fdue', 'arf-ftitle', 'arf-fbody'].forEach(function(i){ const e = document.getElementById(i); if(e) e.disabled = !on }) }
+function arFromTm(logId){
+  const l = (CACHE.logs || []).filter(function(x){ return String(x.id) === String(logId) })[0]; if(!l) return
+  arEdit(0, { work_type:'계획', client_name: l.company || '', title: '[계획] ' + (l.company || '') + ' 미팅', description: l.consult_detail ? 'TM(' + pvMD(l.log_date) + '): ' + l.consult_detail : '', tm_log_id: String(l.id), category: '신규 미팅', _auto: true })
+}
+function arEdit(id, preset){
+  const r = id ? AR.rows.filter(function(x){ return x.id === id })[0] : null
+  if(id && !r) return
+  const d = r || preset || {}, me = arMine(), sc = arScope(), lead = arCanEdit()
+  const locked = !!r && !lead && (r.ma_name !== me || r.fuel_status === '제출')
+  const wt = d.work_type || '외근', today = pvToday()
+  AR._old = r; AR._calc = null; AR._manual = !!(r && r.distance_src === 'manual'); AR._rk = 0; AR._cand = {}
+  AR._tAuto = !r && (!d.title || !!d._auto); AR._kAuto = !r || !r.client_kind
+  const v = function(k){ return d[k] != null ? hmE(d[k]) : '' }
+  const f = function(label, inner, hint){ return '<label class="ac-f"><span class="hm-lbl">' + label + '</span>' + inner + (hint ? '<span class="hm-sub">' + hint + '</span>' : '') + '</label>' }
+  const ck = function(id2, label, on, fn){ return '<label class="ar-ck"><input type="checkbox" id="' + id2 + '"' + (on ? ' checked' : '') + (fn ? ' onchange="' + fn + '"' : '') + '> ' + label + '</label>' }
+  const sel = function(id2, list, cur, fn, none){ return '<select class="hm-in" id="' + id2 + '"' + (fn ? ' onchange="' + fn + '"' : '') + '>' + (none ? '<option value="">' + none + '</option>' : '') + list.map(function(o){ return '<option' + (o === cur ? ' selected' : '') + '>' + hmE(o) + '</option>' }).join('') + '</select>' }
+  const cats = (ACT.cats[wt] || []).slice(); if(d.category && cats.indexOf(d.category) < 0) cats.unshift(d.category)
+  const maSel = lead
+    ? '<select class="hm-in" id="arf-ma">' + (r && sc.indexOf(r.ma_name) < 0 ? '<option selected>' + hmE(r.ma_name) + '</option>' : '') + '<option value="">선택</option>' + sc.map(function(m){ return '<option' + ((r ? r.ma_name : (pvIsMember(me) ? me : '')) === m ? ' selected' : '') + '>' + hmE(m) + '</option>' }).join('') + '</select>'
+    : '<input class="hm-in" id="arf-ma" value="' + hmE(r ? r.ma_name : me) + '" readonly>'
+  // 고객 후보: 내 배정 업체 + 등록된 거래처
+  const names = {}
+  if(typeof CACHE !== 'undefined' && Array.isArray(CACHE.db)) CACHE.db.forEach(function(x){ if(x.assign1 === me || x.assign2 === me) names[x.name] = 1 })
+  if(typeof AC !== 'undefined' && Array.isArray(AC.rows)) AC.rows.forEach(function(x){ names[x.client_name] = 1 })
+  const dl = '<datalist id="arf-clients">' + Object.keys(names).slice(0, 600).map(function(n){ return '<option value="' + hmE(n) + '">' }).join('') + '</datalist>'
+  // 경로: 새 활동은 지난번 출발지(없으면 기본 출발지)를 출발·도착지에 채움
+  let pts = arPtsOf(r).filter(function(p){ return p && p.role })
+  if(!pts.length){
+    const lastS = arPtsOf(AR.last).filter(function(p){ return p.role === 'start' })[0], base = (lastS && lastS.addr) || ACT.base || ''
+    pts = [{ role:'start', addr: base, memo: lastS && lastS.memo || '' }, { role:'via' }, { role:'end', addr: base, memo: lastS && lastS.memo || '' }]
+  }
+  const fuelNow = (r && r.fuel_type) || (AR.last && AR.last.fuel_type) || ''
+  const fuels = Object.keys(ACT.fuel); if(fuelNow && fuels.indexOf(fuelNow) < 0) fuels.unshift(fuelNow)
+  const rm = d.remind_at ? (function(){ const x = new Date(d.remind_at); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0') + 'T' + String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0') })() : ''
+  const allDay = r ? !!r.all_day : true
+  const ov = pvOverlay('<div class="hm" style="gap:14px"><div class="hm-sb"><div class="hm-t">' + (r ? '활동 수정' : '활동 등록') + '</div><span class="hm-sub">* 표시는 꼭 넣어야 하는 칸</span></div>'
+    + (locked ? '<div class="hm-info">' + (r.ma_name !== me ? '열람만 할 수 있는 활동입니다.' : '주유비를 제출한 활동입니다. 고치려면 리더에게 제출 취소를 요청하세요.') + '</div>' : '')
+    + '<div class="hm-info" style="font-size:12px">업무유형 \'계획\'은 활동일보에서 빠지고, \'외근\'으로 바꾸면 포함됩니다. \'외근\'을 \'내근\'으로 바꾸면 주유비 정보가 지워집니다. 고객사 방문이 아닌 외근은 카테고리 \'기타\'.</div>'
+    + '<div class="hm-lbl ac-sec">업무유형</div><div class="ac-grid">' + f('업무유형 *', sel('arf-type', AR_TYPES, wt, 'arTypeChg()')) + f('카테고리', sel('arf-cat', cats, d.category || '', '', '--없음--'))
+    + '<div class="ar-cks">' + ck('arf-acc', '동행여부', d.accompany) + ck('arf-wk', '주간보고 포함여부', d.in_weekly) + '</div></div>'
+    + '<div class="hm-lbl ac-sec">관련항목</div><div class="ac-grid">' + f('고객', '<input class="hm-in" id="arf-client" list="arf-clients" value="' + v('client_name') + '" placeholder="고객사 · 브랜드 이름" oninput="arAutoTitle()">' + dl)
+    + f('고객 유형', sel('arf-kind', AR_KINDS, d.client_kind || '', 'AR._kAuto=false', '--없음--')) + f('영업기회', '<input class="hm-in" id="arf-opp" value="' + v('opportunity') + '">') + f('공공데이터', '<input class="hm-in" id="arf-pub" value="' + v('public_data') + '">') + '</div>'
+    + '<div class="hm-lbl ac-sec">상세 일정</div><div class="ac-grid">' + f('시작 *', '<input class="hm-in" type="date" id="arf-sd" value="' + hmE(d.start_date || today) + '" onchange="arDayChg()">') + f('종료 *', '<input class="hm-in" type="date" id="arf-ed" value="' + hmE(d.end_date || d.start_date || today) + '">')
+    + '<div class="ar-cks">' + ck('arf-allday', '종일 업무', allDay, 'arAllDay()') + ck('arf-rmon', '미리 알림 설정', !!rm, 'arRemind()') + '</div>'
+    + f('시작 시간', '<input class="hm-in" type="time" id="arf-st" value="' + hmE(arHM(d.start_time)) + '"' + (allDay ? ' disabled' : '') + '>') + f('종료 시간', '<input class="hm-in" type="time" id="arf-et" value="' + hmE(arHM(d.end_time)) + '"' + (allDay ? ' disabled' : '') + '>')
+    + f('미리 알림 시각', '<input class="hm-in" type="datetime-local" id="arf-rm" value="' + rm + '"' + (rm ? '' : ' disabled') + '>', '기록만 남습니다 (대시보드에서 알림을 보내지는 않음)') + '</div>'
+    + '<div class="hm-lbl ac-sec">활동 보고</div>' + f('제목 *', '<input class="hm-in" id="arf-title" value="' + v('title') + '" placeholder="예: [외근] ○○ 미팅" oninput="AR._tAuto=false">')
+    + f('설명', '<textarea class="hm-in" id="arf-desc" rows="4" placeholder="미팅 내용 · 논의 사항 · 결과">' + v('description') + '</textarea>')
+    + '<div class="hm-lbl ac-sec">후속 약속</div><div class="ac-grid"><div class="ar-cks">' + ck('arf-fon', '후속 약속 등록', d.follow_on, 'arFollow()') + '</div>'
+    + f('후속 약속 마감일', '<input class="hm-in" type="date" id="arf-fdue" value="' + v('follow_due') + '"' + (d.follow_on ? '' : ' disabled') + '>')
+    + f('후속 약속 제목', '<input class="hm-in" id="arf-ftitle" value="' + v('follow_title') + '"' + (d.follow_on ? '' : ' disabled') + '>') + '</div>'
+    + f('후속 약속 내용', '<textarea class="hm-in" id="arf-fbody" rows="2"' + (d.follow_on ? '' : ' disabled') + '>' + v('follow_body') + '</textarea>')
+    + '<div id="arf-fuelsec"' + (wt === '외근' ? '' : ' style="display:none"') + '><div class="hm-lbl ac-sec">주유비</div>'
+    + '<div id="arf-route">' + pts.map(function(p){ return arPtRow(p.role, p) }).join('') + '</div>'
+    + '<div class="ar-rbar"><button type="button" class="hm-btn n sm" onclick="arPtAdd()">경유지 추가 +</button><button type="button" class="hm-btn n sm" onclick="arSameAsStart()">도착지를 출발지와 같게</button>'
+    + '<label class="ar-opt"><span class="hm-sub">경로 탐색 옵션</span><select class="hm-sel" id="arf-opt" onchange="arRouteDirty()">' + AR_OPTS.map(function(o){ return '<option value="' + o[0] + '"' + ((d.route_option || 'traoptimal') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>' }).join('') + '</select></label>'
+    + '<button type="button" class="hm-btn sm" id="arf-calc" onclick="arCalc()">거리 계산</button></div>'
+    + '<div class="ac-grid" style="margin-top:10px">' + f('운행거리 (km)', '<input class="hm-in" id="arf-km" inputmode="decimal" value="' + (r && r.distance_km != null ? arKm(r.distance_km) : '') + '"' + (AR._manual ? '' : ' readonly') + ' oninput="arAmt()">', '<button type="button" class="ar-link" onclick="arManual()">직접 입력</button>')
+    + f('유류유형', sel('arf-fuel', fuels, fuelNow, 'arAmt()', '선택'))
+    + (lead ? f('수정 거리 (km)', '<input class="hm-in" id="arf-adj" inputmode="decimal" value="' + (r && r.adj_km != null ? arKm(r.adj_km) : '') + '" oninput="arAmt()">', '넣으면 운행거리 대신 정산에 씁니다 (리더 이상)') : '') + '</div>'
+    + '<div class="hm-sub ar-note' + (r && r.distance_km != null ? ' ok' : '') + '" id="arf-note">' + (r && r.distance_km != null ? (r.distance_src === 'manual' ? '직접 입력한 거리' : '저장된 거리 (네이버 지도 기준' + (r.duration_min ? ' · 약 ' + r.duration_min + '분' : '') + ')') : '출발지 → 경유지(다녀온 곳) → 도착지를 넣고 \'거리 계산\'을 누르세요. 네이버 지도 자동차 경로 기준입니다.') + '</div>'
+    + '<div class="ar-amt" id="arf-amt"></div>' + (r && r.fuel_status === '제출' ? '<div><span class="hm-tag g">주유비 제출' + (r.fuel_submitted_at ? ' · ' + pvMD(String(r.fuel_submitted_at).slice(0, 10)) : '') + '</span></div>' : '') + '</div>'
+    + '<div class="hm-lbl ac-sec">시스템 정보</div><div class="ac-grid">' + f('담당자 *', maSel) + f('담당자 키맨', '<input class="hm-in" id="arf-key" value="' + v('keyman') + '">') + f('관련 항목', '<input class="hm-in" id="arf-rel" value="' + v('related') + '">') + '</div>'
+    + '<input type="hidden" id="arf-tm" value="' + v('tm_log_id') + '">'
+    + '<div class="hm-sb">' + (r && !locked ? '<button type="button" class="hm-btn o sm" onclick="arDel(' + r.id + ')">삭제</button>' : '<span></span>')
+    + '<div style="display:flex;gap:8px"><button type="button" class="hm-btn n ar-close" onclick="document.getElementById(\'pv-ov\').remove()">닫기</button>' + (locked ? '' : '<button type="button" class="hm-btn" id="arf-save" onclick="arSave(' + (r ? r.id : 0) + ')">저장</button>') + '</div></div></div>', true)
+  if(locked) Array.prototype.forEach.call(ov.querySelectorAll('input,select,textarea,button'), function(e){ if(!e.classList.contains('ar-close')) e.disabled = true })
+  arAmt()
+}
+async function arSave(id){
+  const old = id ? AR.rows.filter(function(x){ return x.id === id })[0] : null, me = arMine(), lead = arCanEdit()
+  const on = function(i){ const e = document.getElementById(i); return !!(e && e.checked) }
+  const type = hmVal('arf-type') || '외근', allDay = on('arf-allday'), fon = on('arf-fon'), client = hmVal('arf-client')
+  const co = client && typeof CACHE !== 'undefined' && Array.isArray(CACHE.db) ? CACHE.db.filter(function(x){ return x.name === client })[0] : null
+  const rmv = on('arf-rmon') ? hmVal('arf-rm') : ''
+  const rec = {
+    ma_name: hmVal('arf-ma'), work_type: type, category: hmVal('arf-cat') || null, accompany: on('arf-acc'), in_weekly: on('arf-wk'),
+    client_name: client || null, client_kind: hmVal('arf-kind') || null, company_id: co ? String(co.id) : null, opportunity: hmVal('arf-opp') || null, public_data: hmVal('arf-pub') || null,
+    start_date: hmVal('arf-sd'), end_date: hmVal('arf-ed'), all_day: allDay, start_time: allDay ? null : (hmVal('arf-st') || null), end_time: allDay ? null : (hmVal('arf-et') || null),
+    remind_at: rmv ? new Date(rmv).toISOString() : null, title: hmVal('arf-title'), description: hmVal('arf-desc') || null,
+    follow_on: fon, follow_due: fon ? (hmVal('arf-fdue') || null) : null, follow_title: fon ? (hmVal('arf-ftitle') || null) : null, follow_body: fon ? (hmVal('arf-fbody') || null) : null,
+    keyman: hmVal('arf-key') || null, related: hmVal('arf-rel') || null, tm_log_id: hmVal('arf-tm') || null
+  }
+  const miss = []
+  if(!rec.ma_name) miss.push('담당자'); if(!rec.start_date) miss.push('시작'); if(!rec.end_date) miss.push('종료'); if(!rec.title) miss.push('제목')
+  if(miss.length){ alert('다음 칸을 넣어 주세요: ' + miss.join(', ')); return }
+  if(rec.end_date < rec.start_date){ alert('종료일이 시작일보다 빠릅니다.'); return }
+  if(!allDay && rec.start_time && rec.end_time && rec.start_date === rec.end_date && rec.end_time < rec.start_time){ alert('종료 시간이 시작 시간보다 빠릅니다.'); return }
+  if(fon && !rec.follow_title){ alert('후속 약속 제목을 넣어 주세요.'); return }
+  if(!lead && rec.ma_name !== me){ alert('본인 활동만 등록할 수 있습니다.'); return }
+  if(type === '외근'){
+    const pts = arPts().filter(function(p){ return p.addr || p.role !== 'via' }), opt = hmVal('arf-opt') || 'traoptimal', sig = arSig(pts, opt)
+    const via = pts.filter(function(p){ return p.role === 'via' }).length, real = via > 0 || (pts[0].addr && pts[pts.length - 1].addr && pts[0].addr !== pts[pts.length - 1].addr)
+    rec.route_option = opt; rec.fuel_type = hmVal('arf-fuel') || null
+    rec.unit_price = rec.fuel_type && ACT.fuel[rec.fuel_type] != null ? ACT.fuel[rec.fuel_type] : null
+    const roads = AR._calc && AR._calc.sig === sig ? AR._calc.points : null, oldPts = arPtsOf(old)
+    rec.route = pts.map(function(p, i){ const o = { role: p.role, addr: p.addr }; if(p.memo) o.memo = p.memo
+      const c = roads ? roads[i] : oldPts.filter(function(x){ return x.addr === p.addr && x.road })[0]
+      if(c && c.road){ o.road = c.road; if(c.x != null){ o.x = c.x; o.y = c.y } } return o })
+    if(AR._calc && AR._calc.sig === sig){
+      rec.distance_km = AR._calc.km; rec.distance_src = 'naver'; rec.calc_id = AR._calc.calc_id; rec.duration_min = AR._calc.duration_min != null ? AR._calc.duration_min : null; rec.distance_at = AR._calc.at
+    } else if(AR._manual){
+      const km = acNum(hmVal('arf-km'))
+      if(isNaN(km)){ alert('운행거리는 숫자로 넣어 주세요.'); return }
+      rec.distance_km = km; rec.distance_src = km == null ? null : 'manual'; rec.calc_id = null; rec.duration_min = null; rec.distance_at = km == null ? null : new Date().toISOString()
+    } else if(old && old.distance_km != null && arSig(oldPts, old.route_option) === sig){
+      // 경로가 그대로면 저장된 거리 유지
+    } else {
+      if(real && !confirm('운행거리를 아직 계산하지 않았습니다.\n거리 없이 저장할까요? (주유비는 거리를 계산한 뒤 제출할 수 있습니다)')) return
+      rec.distance_km = null; rec.distance_src = null; rec.calc_id = null; rec.duration_min = null; rec.distance_at = null
+    }
+    if(rec.distance_km != null && !rec.fuel_type && !confirm('유류유형을 고르지 않았습니다. 금액 없이 저장할까요?')) return
+    if(lead){ const adj = acNum(hmVal('arf-adj')); if(isNaN(adj)){ alert('수정 거리는 숫자로 넣어 주세요.'); return } rec.adj_km = adj }
+    // 경로 · 유류유형이 그대로면 저장 당시 단가 유지 (단가가 바뀐 뒤 옛 활동을 열어도 금액이 달라지지 않게)
+    if(old && old.unit_price != null && old.fuel_type === rec.fuel_type && rec.distance_km === undefined) rec.unit_price = Number(old.unit_price)
+    const dkm = rec.distance_km !== undefined ? rec.distance_km : (old ? old.distance_km : null), akm = lead ? rec.adj_km : (old ? old.adj_km : null)
+    const ukm = (akm != null && Number(akm) > 0) ? Number(akm) : (dkm != null ? Number(dkm) : null)
+    rec.fuel_amount = ukm != null && rec.unit_price != null ? Math.round(ukm * rec.unit_price) : null
+  } else if(old && old.work_type === '외근' && (old.distance_km != null || old.fuel_status === '제출')){
+    if(!confirm('업무유형을 \'' + type + '\'(으)로 바꾸면 저장된 주유비 정보(경로 · 거리 · 금액)가 지워집니다. 계속할까요?')) return
+    Object.assign(rec, { route: [], route_option: null, distance_km: null, distance_src: null, calc_id: null, distance_at: null, duration_min: null, adj_km: null, fuel_type: null, unit_price: null, fuel_amount: null, fuel_status: '작성중' })
+  } else {
+    Object.assign(rec, { route: [], route_option: null, distance_km: null, distance_src: null, calc_id: null, distance_at: null, duration_min: null, fuel_type: null, unit_price: null, fuel_amount: null })
+  }
+  const btn = document.getElementById('arf-save'); if(btn){ btn.disabled = true; btn.textContent = '저장 중…' }
+  let res
+  if(old){ rec.updated_at = new Date().toISOString(); rec.updated_by = me; res = await sb.from('activity_reports').update(rec).eq('id', id).select() }
+  else { rec.created_by = me; res = await sb.from('activity_reports').insert(rec).select() }
+  if(res.error || !(res.data && res.data.length)){
+    alert('저장 실패: ' + (res.error ? String(res.error.message || res.error) : '저장 권한이 없습니다 (주유비를 제출한 활동은 리더가 제출 취소한 뒤 고칠 수 있습니다)'))
+    if(btn){ btn.disabled = false; btn.textContent = '저장' }
+    return
+  }
+  // 등록한 날짜의 달로 이동
+  if(rec.start_date.slice(0, 7) !== arYM()) AR.ym = rec.start_date.slice(0, 7)
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  await arLoad(true).catch(function(){}); renderAct()
+}
+async function arDel(id){
+  const r = AR.rows.filter(function(x){ return x.id === id })[0]; if(!r) return
+  if(!confirm('활동 "' + r.title + '" 을(를) 삭제할까요? 되돌릴 수 없습니다.')) return
+  const res = await sb.from('activity_reports').delete().eq('id', id).select()
+  if(res.error || !(res.data && res.data.length)){ alert('삭제 실패: ' + (res.error ? (res.error.message || res.error) : '삭제 권한이 없습니다')); return }
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  await arLoad(true).catch(function(){}); renderAct()
+}
+// 그날 외근의 주유비를 한꺼번에 제출 (i-solution 활동 보고의 '제출'과 같은 단계)
+async function arSubmitDay(ds, ma){
+  const me = arMine(); if(!(arCanEdit() || ma === me)) return
+  const day = AR.rows.filter(function(r){ return r.start_date === ds && r.ma_name === ma && r.work_type === '외근' && r.fuel_status !== '제출' })
+  const okr = day.filter(function(r){ return r.distance_km != null }), no = day.length - okr.length
+  if(!okr.length){ alert('제출할 주유비가 없습니다. 외근 활동의 운행거리를 먼저 계산하세요.'); return }
+  const km = okr.reduce(function(s, r){ return s + (arDist(r) || 0) }, 0), won = okr.reduce(function(s, r){ return s + (r.fuel_amount || 0) }, 0), noAmt = okr.filter(function(r){ return r.fuel_amount == null }).length
+  const late = pvToday() > arAddDays(ds, AR_FUEL_DAYS)
+  if(!confirm(pvMD(ds) + ' 주유비를 제출할까요?\n\n활동 ' + okr.length + '건 · 총 거리 ' + arKm(km) + 'km · ' + arWon(won) + '원'
+    + (no ? '\n※ 거리가 없는 외근 ' + no + '건은 빠집니다.' : '') + (noAmt ? '\n※ 유류유형 또는 단가가 없어 금액이 빈 활동 ' + noAmt + '건이 있습니다.' : '') + (late ? '\n※ 신청 가능 기간(활동일 + ' + AR_FUEL_DAYS + '일)이 지났습니다.' : '') + '\n\n제출하면 리더가 제출 취소하기 전까지 고칠 수 없습니다.')) return
+  const res = await sb.from('activity_reports').update({ fuel_status:'제출', updated_by: me, updated_at: new Date().toISOString() }).in('id', okr.map(function(r){ return r.id })).select()
+  if(res.error || !(res.data && res.data.length)){ alert('제출 실패: ' + (res.error ? (res.error.message || res.error) : '권한이 없습니다')); return }
+  await arLoad(true).catch(function(){}); renderAct()
+}
+async function arUnsubmit(ds, ma){
+  if(!arCanEdit()) return
+  const day = AR.rows.filter(function(r){ return r.start_date === ds && r.ma_name === ma && r.fuel_status === '제출' }); if(!day.length) return
+  if(!confirm(pvMD(ds) + ' ' + ma + ' 님의 주유비 제출 ' + day.length + '건을 취소할까요? 구성원이 다시 고칠 수 있게 됩니다.')) return
+  const res = await sb.from('activity_reports').update({ fuel_status:'작성중', updated_by: arMine(), updated_at: new Date().toISOString() }).in('id', day.map(function(r){ return r.id })).select()
+  if(res.error || !(res.data && res.data.length)){ alert('제출 취소 실패: ' + (res.error ? (res.error.message || res.error) : '권한이 없습니다')); return }
+  await arLoad(true).catch(function(){}); renderAct()
+}
+
+// ── 엑셀: 이 달 활동 전체 + 구성원별 합계 (세일즈포스 입력 · 유류비 보정 확인용) ──
+function arExport(){
+  if(typeof XLSX === 'undefined'){ alert('엑셀 기능을 불러오지 못했습니다.'); return }
+  const rows = (AR._v || []).slice().sort(function(a, b){ return a.start_date === b.start_date ? (a.ma_name < b.ma_name ? -1 : 1) : (a.start_date < b.start_date ? -1 : 1) })
+  const yn = function(b){ return b ? 'Y' : 'N' }
+  const aoa = [AR_COLS].concat(rows.map(function(r){
+    const pts = arPtsOf(r).filter(function(p){ return p.addr }), s = pts.filter(function(p){ return p.role === 'start' })[0], e = pts.filter(function(p){ return p.role === 'end' })[0]
+    const out = r.work_type === '외근'
+    return [r.start_date, r.ma_name, (typeof maTeam === 'function' && typeof teamName === 'function') ? (teamName(maTeam(r.ma_name)) || '') : '', r.work_type, r.category || '', yn(r.accompany), yn(r.in_weekly), r.client_name || '', r.client_kind || '', r.opportunity || '', r.public_data || '',
+      r.start_date, r.end_date, yn(r.all_day), arHM(r.start_time), arHM(r.end_time), r.remind_at ? String(r.remind_at).slice(0, 16).replace('T', ' ') : '', r.title, r.description || '',
+      yn(r.follow_on), r.follow_due || '', r.follow_title || '', r.follow_body || '', s ? s.addr : '', pts.filter(function(p){ return p.role === 'via' }).map(function(p){ return p.addr }).join(' → '), e ? e.addr : '',
+      out && r.distance_km != null ? Number(r.distance_km) : '', out && r.distance_km != null ? (r.distance_src === 'manual' ? '직접 입력' : '네이버 지도') : '', r.adj_km != null ? Number(r.adj_km) : '',
+      r.fuel_type || '', r.unit_price != null ? Number(r.unit_price) : '', r.fuel_amount != null ? Number(r.fuel_amount) : '', out ? r.fuel_status : '', r.keyman || '', r.related || '']
+  }))
+  const by = {}
+  rows.forEach(function(r){ const m = by[r.ma_name] || (by[r.ma_name] = { n:0, out:0, km:0, won:0, sub:0, manual:0 }); m.n++
+    if(r.work_type === '외근'){ m.out++; m.km += arDist(r) || 0; m.won += r.fuel_amount || 0; if(r.fuel_status === '제출') m.sub++; if(r.distance_src === 'manual') m.manual++ } })
+  const sum = [['담당자','활동 건수','외근 건수','이동거리 합계(km)','주유비 합계(원)','주유비 제출 건수','거리 직접 입력 건수']].concat(Object.keys(by).sort().map(function(m){ const x = by[m]; return [m, x.n, x.out, Math.round(x.km * 100) / 100, x.won, x.sub, x.manual] }))
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = AR_COLS.map(function(c){ return { wch: Math.max(10, String(c).length * 2 + 2) } })
+  const ws2 = XLSX.utils.aoa_to_sheet(sum); ws2['!cols'] = sum[0].map(function(c){ return { wch: String(c).length * 2 + 2 } })
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '활동'); XLSX.utils.book_append_sheet(wb, ws2, '구성원별 합계')
+  XLSX.writeFile(wb, '활동일보_' + arYM() + '.xlsx')
+}
+
+// ── 설정 (관리자): 카테고리 · 유류 단가 · 기본 출발지. app_snapshot.act 에 저장돼 전 사용자 공유 ──
+function arCfgCard(){
+  const row = function(t){ return '<label class="ac-f"><span class="hm-lbl">카테고리 — ' + t + '</span><input class="hm-in" id="arc-cat-' + AR_TYPES.indexOf(t) + '" value="' + hmE((ACT.cats[t] || []).join(', ')) + '"></label>' }
+  return '<div class="hm-card" id="ar-cfg"><div class="hm-t">활동일보 설정 <span class="hm-sub">관리자</span></div><div class="hm-sub" style="font-size:13px">카테고리는 쉼표로 구분합니다. 단가는 1km당 금액(원)이며, 비워 두면 그 유류유형은 금액이 계산되지 않습니다. 저장하면 이후 계산하는 활동부터 적용됩니다.</div>'
+    + '<div class="ac-grid">' + AR_TYPES.map(row).join('') + '</div><div class="ac-grid">'
+    + Object.keys(ACT.fuel).map(function(k, i){ return '<label class="ac-f"><span class="hm-lbl">단가 — ' + hmE(k) + ' (원/km)</span><input class="hm-in arc-fuel" data-k="' + hmE(k) + '" inputmode="decimal" value="' + (ACT.fuel[k] != null ? ACT.fuel[k] : '') + '"></label>' }).join('')
+    + '<label class="ac-f"><span class="hm-lbl">기본 출발지</span><input class="hm-in" id="arc-base" value="' + hmE(ACT.base || '') + '" placeholder="예: 서울 마포구 월드컵북로54길 25"></label></div>'
+    + '<div><button type="button" class="hm-btn sm" id="arc-save" onclick="arCfgSave()">설정 저장</button></div></div>'
+}
+async function arCfgSave(){
+  if(!isAdmin()) return
+  const cats = {}, fuel = {}
+  for(let i = 0; i < AR_TYPES.length; i++){
+    const list = hmVal('arc-cat-' + i).split(',').map(function(s){ return s.trim() }).filter(Boolean)
+    if(!list.length){ alert('카테고리 — ' + AR_TYPES[i] + ' 를 한 개 이상 넣어 주세요.'); return }
+    cats[AR_TYPES[i]] = list.filter(function(c, j){ return list.indexOf(c) === j })
+  }
+  let badK = ''
+  Array.prototype.forEach.call(document.querySelectorAll('#ar-cfg .arc-fuel'), function(e){ const n = acNum(e.value); if(isNaN(n)) badK = e.getAttribute('data-k'); fuel[e.getAttribute('data-k')] = n })
+  if(badK){ alert('단가 — ' + badK + ' 는 숫자로 넣어 주세요.'); return }
+  ACT.cats = cats; ACT.fuel = fuel; ACT.base = hmVal('arc-base')
+  const btn = document.getElementById('arc-save'); if(btn){ btn.disabled = true; btn.textContent = '저장 중…' }
+  await pushConfigSnapshot()
+  if(btn){ btn.disabled = false; btn.textContent = '설정 저장' }
+  alert('활동일보 설정을 저장했습니다.')
+}
 
 function setupRealtime(){
   sb.channel('tm-realtime')
