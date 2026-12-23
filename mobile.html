@@ -151,10 +151,6 @@ body{font-family:var(--font);background:var(--bg3);color:var(--t1);min-height:10
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--td)}
-
-/* 톤앤매너 ② 초록 (index.html 과 같은 색) */
-:root{--bg3:#F6F8F8;--bg2:#F1F4F3;--bgi:#E2F2EC;--ti:#00694F;--bi:#008F69}
-@media(prefers-color-scheme:dark){:root{--bg3:#111715;--bg2:#222B28;--bg1:#19201E;--bgi:#0E3A2E;--ti:#86CAB6;--bi:#2FA884}}
 </style>
 </head>
 <body>
@@ -298,23 +294,8 @@ body{font-family:var(--font);background:var(--bg3);color:var(--t1);min-height:10
 <script>
 // ════════════════════════════════════════════
 // ★ index.html과 동일하게 맞추세요 ★
-// ── 접속 주소에 따라 운영 DB / 테스트 DB 를 고름 ──
-// 주소에 /test/ 가 있으면 테스트 DB. 같은 파일을 운영 폴더와 test 폴더에 그대로 올려 씀 (올릴 때 파일을 고치지 말 것)
-// ⚠ 테스트 주소에서는 절대 운영 DB 로 넘어가지 않음: ENV_TEST 가 비어 있으면 접속을 막음
-const ENV_PROD = { url:'https://zndbcmzquoaavsfojhhz.supabase.co', key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGJjbXpxdW9hYXZzZm9qaGh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNTE5MzYsImV4cCI6MjA5NTkyNzkzNn0.5lI7H6QR5e-fJGBgQQu4Zwk4G_l3EZ4Dc8wM1cvokGs' }
-const ENV_TEST = { url:'https://jgmknzzkgtmfglycjsbb.supabase.co', key:'sb_publishable_xT3Pa1Nv8afHQTZlm5ETaw_pyHsStqX' }   // 테스트 프로젝트(tm-dashboard-test)
-const IS_TEST = /\/test(\/|$)/.test(location.pathname)
-const SUPABASE_URL = IS_TEST ? ENV_TEST.url : ENV_PROD.url
-const SUPABASE_KEY = IS_TEST ? ENV_TEST.key : ENV_PROD.key
-if(IS_TEST) document.addEventListener('DOMContentLoaded', function(){
-  document.title = '[테스트] ' + document.title
-  if(!ENV_TEST.url){ document.body.innerHTML = '<div style="padding:3rem 1rem;text-align:center;font-size:15px;line-height:1.8">테스트 서버가 아직 DB에 연결되지 않았습니다.<br>운영 화면은 주소에서 <b>/test</b> 를 빼고 접속하세요.</div>'; return }
-  const bar = document.createElement('div')
-  bar.id = 'env-test-bar'
-  bar.style.cssText = 'position:sticky;top:0;z-index:3000;background:#F59F00;color:#1B2333;font-weight:700;font-size:13px;text-align:center;padding:6px 10px'
-  bar.textContent = '테스트 서버 · 여기서 입력한 내용은 운영에 반영되지 않습니다'
-  document.body.insertBefore(bar, document.body.firstChild)
-})
+const SUPABASE_URL = 'https://zndbcmzquoaavsfojhhz.supabase.co'
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpuZGJjbXpxdW9hYXZzZm9qaGh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNTE5MzYsImV4cCI6MjA5NTkyNzkzNn0.5lI7H6QR5e-fJGBgQQu4Zwk4G_l3EZ4Dc8wM1cvokGs'
 // ════════════════════════════════════════════
 
 // 조직 명단은 하드코딩하지 않음. loadOrgM()이 Supabase app_config('app_snapshot')에서 로드.
@@ -425,7 +406,6 @@ function _orgFromLocal(){ try{ return JSON.parse(localStorage.getItem('org_struc
 async function loadOrgM(){
   try{
     const { data } = await sb.from('app_config').select('value').eq('key','app_snapshot').maybeSingle()
-    try{ window.V2M = (data && data.value && data.value.v2 && data.value.v2.start) ? data.value.v2 : null }catch(e){ window.V2M = null }   // 2.0 시작일·우선 배정 (PC와 같은 값)
     if(data && data.value && data.value.org && (data.value.org.divisions||[]).length) MORG = data.value.org
   }catch(e){ console.error('조직 스냅샷 로드 실패', e) }
   if(!MORG) MORG = _orgFromLocal()
@@ -481,34 +461,28 @@ function _workdaysBetweenM(startExcl, endIncl){
   }
   return arr
 }
-function _dbForWorkdayM(list, idx, v2){
+function _dbForWorkdayM(list, idx){
   if(!list.length) return null
   // ⚠ PC(index.html)와 동일: 배정 순서는 branches_base(레이더 전환 직전 가맹점수) 우선, 동률은 id 순
   const _k=function(r){ return r.branches_base!=null ? r.branches_base : (r.branches||0) }
-  const _pl=(v2 && window.V2M && Array.isArray(window.V2M.priority)) ? window.V2M.priority : []
-  const _p=function(r){ const i=_pl.indexOf(r.name); return i<0 ? 0 : _pl.length-i }   // 2.0: 유망 브랜드 우선 (PC와 동일)
-  const sorted=[...list].sort((a,b)=>(_p(b)-_p(a)) || (_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
+  const sorted=[...list].sort((a,b)=>(_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
   return sorted[idx % sorted.length]
 }
 // PC의 getAssignedForDate와 동일 로직 (모바일판)
 function getAssignedForDateM(ma, targetDate){
   const allAssigned = DB_ALL.filter(r=>r.assign1===ma && r.is_target!==false)
   if(!allAssigned.length) return { today:[], carryover:[], total:[] }
-  // 2.0 시작일 이후: 배정 순환·수행 판정을 시작일부터 다시 셈 (PC의 getAssignedForDate와 동일)
-  const _v2 = !!(window.V2M && window.V2M.start && targetDate >= window.V2M.start)
-  let _st = CAMPAIGN_START
-  if(_v2){ const p=window.V2M.start.split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]); d.setDate(d.getDate()-1); const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); if(ds>_st) _st=ds }
-  const workdays = _workdaysBetweenM(_st, targetDate)
-  const performed = new Set(MY_LOGS_ALL.filter(l=>l.ma_name===ma && (!_v2 || l.log_date >= window.V2M.start)).map(l=>l.company))
+  const workdays = _workdaysBetweenM(CAMPAIGN_START, targetDate)
+  const performed = new Set(MY_LOGS_ALL.filter(l=>l.ma_name===ma).map(l=>l.company))
   const todayIdx = workdays.indexOf(targetDate)
   if(todayIdx<0) return { today:[], carryover:[], total:[] }
   const carryover=[]
   for(let i=0;i<todayIdx;i++){
     const wd=workdays[i]
-    const a=_dbForWorkdayM(allAssigned,i,_v2)
+    const a=_dbForWorkdayM(allAssigned,i)
     if(a && !performed.has(a.name)) carryover.push({...a, _dueDate:wd})
   }
-  const todayDb=_dbForWorkdayM(allAssigned,todayIdx,_v2)
+  const todayDb=_dbForWorkdayM(allAssigned,todayIdx)
   const today = todayDb ? [todayDb] : []
   const carryNames=new Set(carryover.map(r=>r.name))
   const todayFinal=today.filter(r=>!carryNames.has(r.name))
