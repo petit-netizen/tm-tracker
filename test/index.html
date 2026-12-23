@@ -587,6 +587,37 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .rd-maps a::after{content:' \2197';font-size:10px;color:var(--t3)}
 .rd-maps a:hover,.rd-maps a:focus-visible{border-color:var(--hpf,#005B45);color:var(--hpf,#005B45)}
 .rd-maps-n{flex-basis:100%;color:var(--t2);font-size:11px;line-height:1.5}
+/* 범용상품: 보기 전환 · 금액 목표 · 가맹점 선택 · 우선 상품 */
+.pm-view{margin:-4px 0 2px}
+.pm-in input.pm-am{width:84px}
+.pm-up{color:#00694D}.pm-dn{color:#B3261E}
+.pm-st{margin-top:12px;border-top:1px solid var(--hl,#E3E8E6);padding-top:10px}
+.pm-st summary{cursor:pointer;font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pm-st-note{margin:8px 0}
+.pm-st-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.pm-st-i{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--hl,#E3E8E6);border-radius:8px;font-size:12px;cursor:pointer}
+.pm-st-i span:nth-child(2){flex:1}
+.pm-st-i .num{font-variant-numeric:tabular-nums;font-weight:700}
+.pm-st-i:has(input:checked){border-color:var(--hpf,#005B45);background:var(--hgt,#E6F4EF)}
+.pm-lk-l{display:flex;flex-direction:column;gap:6px}
+.pm-lk-i{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:13px;padding:8px 10px;border:1px solid var(--hl,#E3E8E6);border-radius:8px}
+.pm-goal{min-width:240px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.pm-goal .pm-bar{width:240px}
+.pm-lev{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;font-size:13px;margin:4px 0 10px}
+.pm-arw{color:var(--hm,#6B7672)}
+/* 재계약 조건 손익 예상 */
+.rs-top{display:flex;gap:10px 18px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 10px}
+.rs-f{display:flex;flex-direction:column;gap:4px}
+.rs-now{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding-bottom:4px}
+.rs-in{display:flex;gap:10px 18px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.rs-in input{width:84px}
+.rs-be{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.rs-note{margin-top:8px;line-height:1.5}
+.rs-orgh{margin-top:16px}
+.rs-tbl tr.rs-div td{background:var(--hs,#F2F5F4);font-size:13px}
+.rs-tbl tr.rs-team td{background:var(--hs,#F2F5F4)}
+.rs-tbl tr.rs-acc td:first-child{padding-left:22px}
+.rs-tbl tr.rs-acc.sel td:first-child{box-shadow:inset 3px 0 0 var(--hpf,#005B45)}
 </style>
 </head>
 <body>
@@ -9336,16 +9367,19 @@ function renderExcl(){
 //  ⚠ 아래 수치는 화면 구성을 보기 위한 예시 데이터 (실제 브랜드 · 금액 아님). 단위: 백만원 / 월
 const PM_CATS = ['농산', '수산', '축산', '공산', '비식품']
 const PM_GP = 20          // 범용상품 GP율(%) 기본값
+// 줄 = [분류, 상품, 전용 여부, 당사 납품, 월 구매 규모, 공통 상품군(여러 브랜드를 묶어 보는 기준 · 없으면 비움)]
 const PM_SAMPLE = {
-  '예시 브랜드 A (치킨)': [['축산', '계육(염지닭)', 'Y', 310, 320], ['공산', '전용 파우더 · 소스', 'Y', 96, 100], ['공산', '식용유(대두유)', 'N', 22, 140], ['공산', '치킨무 · 절임류', 'N', 0, 38], ['공산', '음료 · 탄산', 'N', 8, 52],
-    ['농산', '양배추 · 샐러드 채소', 'N', 5, 24], ['농산', '감자(웨지 · 튀김용)', 'N', 0, 30], ['수산', '새우(사이드 메뉴)', 'N', 0, 18], ['축산', '치즈 · 유제품', 'N', 6, 26], ['비식품', '포장 박스 · 봉투', 'N', 12, 64], ['비식품', '세제 · 위생용품', 'N', 0, 16]],
-  '예시 브랜드 B (분식)': [['공산', '전용 떡볶이 소스', 'Y', 120, 124], ['공산', '떡 · 면류', 'N', 64, 150], ['수산', '어묵', 'N', 18, 88], ['수산', '오징어 · 튀김용 수산', 'N', 0, 34], ['농산', '대파 · 양파 · 양배추', 'N', 10, 46],
-    ['농산', '쌀 · 김밥용 채소', 'N', 4, 58], ['축산', '계란', 'N', 0, 40], ['축산', '햄 · 소시지', 'N', 14, 36], ['공산', '튀김유 · 튀김가루', 'N', 20, 72], ['비식품', '용기 · 포장재', 'N', 6, 54], ['비식품', '일회용 수저 · 위생용품', 'N', 0, 20]],
+  '예시 브랜드 A (치킨)': [['축산', '계육(염지닭)', 'Y', 310, 320], ['공산', '전용 파우더 · 소스', 'Y', 96, 100], ['공산', '식용유(대두유)', 'N', 22, 140, '식용유 · 튀김유'], ['공산', '치킨무 · 절임류', 'N', 0, 38], ['공산', '음료 · 탄산', 'N', 8, 52, '음료'],
+    ['농산', '양배추 · 샐러드 채소', 'N', 5, 24, '양배추 · 엽채류'], ['농산', '감자(웨지 · 튀김용)', 'N', 0, 30], ['수산', '새우(사이드 메뉴)', 'N', 0, 18], ['축산', '치즈 · 유제품', 'N', 6, 26, '치즈 · 유제품'], ['비식품', '포장 박스 · 봉투', 'N', 12, 64, '포장재'], ['비식품', '세제 · 위생용품', 'N', 0, 16, '세제 · 위생용품']],
+  '예시 브랜드 B (분식)': [['공산', '전용 떡볶이 소스', 'Y', 120, 124], ['공산', '떡 · 면류', 'N', 64, 150], ['수산', '어묵', 'N', 18, 88], ['수산', '오징어 · 튀김용 수산', 'N', 0, 34], ['농산', '대파 · 양파 · 양배추', 'N', 10, 46, '양배추 · 엽채류'],
+    ['농산', '쌀 · 김밥용 채소', 'N', 4, 58], ['축산', '계란', 'N', 0, 40], ['축산', '햄 · 소시지', 'N', 14, 36], ['공산', '튀김유 · 튀김가루', 'N', 20, 72, '식용유 · 튀김유'], ['비식품', '용기 · 포장재', 'N', 6, 54, '포장재'], ['비식품', '일회용 수저 · 위생용품', 'N', 0, 20, '세제 · 위생용품']],
   '예시 브랜드 C (카페)': [['공산', '전용 원두 · 시럽', 'Y', 140, 150], ['축산', '우유 · 크림', 'N', 30, 120], ['공산', '파우더 · 베이스', 'N', 36, 84], ['공산', '냉동 베이커리 생지', 'N', 12, 66], ['농산', '과일(생과 · 냉동)', 'N', 8, 60],
-    ['농산', '차 · 허브류', 'N', 0, 14], ['수산', '(해당 없음)', 'N', 0, 0], ['축산', '치즈 · 버터', 'N', 4, 22], ['비식품', '컵 · 리드 · 빨대', 'N', 20, 110], ['비식품', '세제 · 청소용품', 'N', 0, 12]]
+    ['농산', '토마토(샌드위치 · 샐러드용)', 'N', 0, 50, '토마토'], ['농산', '차 · 허브류', 'N', 0, 14], ['수산', '(해당 없음)', 'N', 0, 0], ['축산', '치즈 · 버터', 'N', 4, 22, '치즈 · 유제품'], ['비식품', '컵 · 리드 · 빨대', 'N', 20, 110, '포장재'], ['비식품', '세제 · 청소용품', 'N', 0, 12, '세제 · 위생용품']],
+  '예시 브랜드 D (버거)': [['축산', '전용 패티', 'Y', 260, 270], ['공산', '전용 번 · 소스', 'Y', 118, 124], ['농산', '토마토', 'N', 0, 58, '토마토'], ['농산', '양상추 · 양파', 'N', 12, 44, '양배추 · 엽채류'], ['공산', '식용유(튀김유)', 'N', 30, 82, '식용유 · 튀김유'],
+    ['공산', '냉동 감자튀김', 'N', 40, 96], ['축산', '치즈 슬라이스', 'N', 10, 48, '치즈 · 유제품'], ['공산', '음료 · 시럽', 'N', 16, 60, '음료'], ['수산', '새우 패티', 'N', 0, 22], ['비식품', '포장지 · 봉투 · 컵', 'N', 14, 70, '포장재'], ['비식품', '세제 · 위생용품', 'N', 0, 14, '세제 · 위생용품']]
 }
-const PM = { brand: '', f: 'all', tg: {} }
-function pmItems(){ return (PM_SAMPLE[PM.brand] || []).map(function(x){ return { cat: x[0], item: x[1], excl: x[2] === 'Y', our: x[3], mkt: x[4], gap: Math.max(0, x[4] - x[3]) } }).filter(function(x){ return x.mkt > 0 }) }
+const PM = { brand: '', f: 'all', tg: {}, view: 'brand', st: {} }
+function pmItems(){ return (PM_SAMPLE[PM.brand] || []).map(function(x){ return { cat: x[0], item: x[1], excl: x[2] === 'Y', our: x[3], mkt: x[4], gap: Math.max(0, x[4] - x[3]), grp: x[5] || '' } }).filter(function(x){ return x.mkt > 0 }) }
 function pmByCat(items){
   return PM_CATS.map(function(c){
     const l = items.filter(function(x){ return x.cat === c }), mkt = l.reduce(function(s, x){ return s + x.mkt }, 0), our = l.reduce(function(s, x){ return s + x.our }, 0)
@@ -9382,28 +9416,34 @@ function renderCommon(){
   const items = pmItems(), cats = pmByCat(items), mkt = cats.reduce(function(s, c){ return s + c.mkt }, 0), our = cats.reduce(function(s, c){ return s + c.our }, 0), gap = mkt - our
   const gen = items.filter(function(x){ return !x.excl }), gGap = gen.reduce(function(s, x){ return s + x.gap }, 0)
   const tile = function(name, v, unit, sub, tone){ return '<div class="hm-card ac-tile"><span class="hm-sub">' + name + '</span><span class="hm-big">' + v + '<small>' + unit + '</small></span><span class="hm-tag ' + tone + '" style="align-self:flex-start">' + sub + '</span></div>' }
-  let h = '<div class="hm"><div class="hm-top"><div><div class="hm-date">범용상품 개선 · 브랜드별 상품 마켓맵</div><div class="hm-h">' + hmE(PM.brand) + '</div></div>'
-    + '<div class="hm-chips"><label class="hm-sub" for="pm-brand">브랜드</label><select class="hm-sel" id="pm-brand" onchange="PM.brand=this.value;renderCommon()">' + brands.map(function(b){ return '<option' + (b === PM.brand ? ' selected' : '') + '>' + hmE(b) + '</option>' }).join('') + '</select></div></div>'
+  let h = '<div class="hm"><div class="hm-top"><div><div class="hm-date">범용상품 개선 · 브랜드별 상품 마켓맵</div><div class="hm-h">' + (PM.view === 'pri' ? '지원팀 우선 상품 · 브랜드 통합' : hmE(PM.brand)) + '</div></div>'
+    + '<div class="hm-chips"' + (PM.view === 'pri' ? ' style="display:none"' : '') + '><label class="hm-sub" for="pm-brand">브랜드</label><select class="hm-sel" id="pm-brand" onchange="PM.brand=this.value;renderCommon()">' + brands.map(function(b){ return '<option' + (b === PM.brand ? ' selected' : '') + '>' + hmE(b) + '</option>' }).join('') + '</select></div></div>'
+    + '<div class="pm-view">' + hmSeg([['brand', '브랜드별 마켓맵'], ['pri', '지원팀 우선 상품']], PM.view, 'pmView') + '</div>'
     + '<div class="hm-info pm-demo"><b>시안 화면입니다.</b> 아래 브랜드와 금액은 구성을 보기 위한 예시 데이터이며 실제 수치가 아닙니다. 단위는 백만원 / 월.</div>'
-    + '<div class="hm-g4">' + tile('월 구매 규모 (추정)', pmN(mkt), '백만원', '상품 ' + items.length + '종', 'n') + tile('당사 납품', pmN(our), '백만원', '점유율 ' + pmP(mkt ? our / mkt * 100 : 0), 'g')
+  if(PM.view === 'pri' && typeof pmPriView === 'function'){ el.innerHTML = h + pmPriView() + '</div>'; return }
+  h += '<div class="hm-g4">' + tile('월 구매 규모 (추정)', pmN(mkt), '백만원', '상품 ' + items.length + '종', 'n') + tile('당사 납품', pmN(our), '백만원', '점유율 ' + pmP(mkt ? our / mkt * 100 : 0), 'g')
     + tile('미납품 시장', pmN(gap), '백만원', '전체의 ' + pmP(mkt ? gap / mkt * 100 : 0), 'r') + tile('범용상품 미납품', pmN(gGap), '백만원', '범용 ' + gen.length + '종 기준', 'y') + '</div>'
+  if(typeof pmPriLinked === 'function') h += pmPriLinked()
   // 상품 마켓맵
   h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">현재 상품 현황 · 상품 마켓맵<small>상품별 구매 구성비와 당사 납품 현황</small></div>' + hmSeg([['all', '전체'], ['gen', '범용만'], ['gap', '미납품 있는 상품']], PM.f, 'pmFilter') + '</div><div id="pm-list"></div></div>'
   h += '<div class="hm-card"><div class="hm-t">미납품 시장<small>분류별 메코차트</small></div>' + pmMekko(cats) + '</div>'
-  // AS-IS → TO-BE
-  h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">미개척 시장 AS-IS → TO-BE<small>분류별 목표 점유율을 넣으면 증분이 계산됩니다</small></div><div class="hm-sub">범용상품 GP율 ' + PM_GP + '% 가정</div></div>'
-    + '<div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>분류</th><th class="num">월 구매 규모</th><th class="num">AS-IS 납품</th><th class="num">AS-IS 점유율</th><th class="num">미개척 금액</th><th>TO-BE 목표 점유율</th><th class="num">TO-BE 납품</th><th class="num">증분 매출</th><th class="num">증분 GP</th></tr></thead><tbody>'
+  // AS-IS → TO-BE : 목표는 점유율(%)이나 증분 매출(백만원) 중 편한 쪽에 넣으면 나머지가 계산됨
+  h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">미개척 시장 AS-IS → TO-BE<small>목표 점유율이나 증분 매출 중 한쪽만 넣으면 나머지가 계산됩니다</small></div><div class="hm-sub">범용상품 GP율 ' + PM_GP + '% 가정</div></div>'
+    + '<div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>분류</th><th class="num">월 구매 규모</th><th class="num">AS-IS 납품</th><th class="num">AS-IS 점유율</th><th class="num">미개척 금액</th><th>TO-BE 목표 점유율</th><th>증분 매출 목표</th><th class="num">TO-BE 납품</th><th class="num">남는 미개척</th><th class="num">증분 GP</th></tr></thead><tbody>'
     + cats.map(function(c, i){
-      if(!c.mkt) return '<tr><td><b>' + c.cat + '</b></td><td class="num" colspan="8"><span class="hm-sub">해당 상품 없음</span></td></tr>'
+      if(!c.mkt) return '<tr><td><b>' + c.cat + '</b></td><td class="num" colspan="9"><span class="hm-sub">해당 상품 없음</span></td></tr>'
+      const v = pmTgOf(c)
       return '<tr><td><b>' + c.cat + '</b><div class="ac-sub">상품 ' + c.n + '종</div></td><td class="num">' + pmN(c.mkt) + '</td><td class="num">' + pmN(c.our) + '</td>'
         + '<td class="num">' + pmP(c.share) + '<div class="pm-bar"><i style="width:' + c.share + '%"></i></div></td><td class="num"><b>' + pmN(c.gap) + '</b></td>'
-        + '<td><span class="pm-in"><input class="hm-in" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="' + c.cat + ' 목표 점유율(%)" id="pm-tg-' + i + '" value="' + pmTgOf(c) + '" oninput="pmRecalc()"> %</span><div class="pm-bar to"><i id="pm-tb-' + i + '"></i></div></td>'
-        + '<td class="num" id="pm-to-' + i + '"></td><td class="num" id="pm-up-' + i + '"></td><td class="num" id="pm-gp-' + i + '"></td></tr>'
+        + '<td><span class="pm-in"><input class="hm-in" type="number" min="0" max="100" step="0.1" inputmode="decimal" aria-label="' + c.cat + ' 목표 점유율(%)" id="pm-tg-' + i + '" value="' + pmR1(v) + '" oninput="pmRecalc(' + i + ',\'tg\')"> %</span><div class="pm-bar to"><i id="pm-tb-' + i + '"></i></div><div class="ac-sub" id="pm-dp-' + i + '"></div></td>'
+        + '<td><span class="pm-in"><input class="hm-in pm-am" type="number" min="' + (-c.our) + '" max="' + c.gap + '" step="1" inputmode="decimal" aria-label="' + c.cat + ' 증분 매출 목표(백만원)" id="pm-am-' + i + '" value="' + pmR1(c.mkt * v / 100 - c.our) + '" oninput="pmRecalc(' + i + ',\'am\')"> 백만원</span></td>'
+        + '<td class="num" id="pm-to-' + i + '"></td><td class="num" id="pm-lf-' + i + '"></td><td class="num" id="pm-gp-' + i + '"></td></tr>'
     }).join('')
-    + '<tr class="pm-sum"><td><b>합계</b></td><td class="num">' + pmN(mkt) + '</td><td class="num">' + pmN(our) + '</td><td class="num">' + pmP(mkt ? our / mkt * 100 : 0) + '</td><td class="num"><b>' + pmN(gap) + '</b></td><td id="pm-tg-sum"></td><td class="num" id="pm-to-sum"></td><td class="num" id="pm-up-sum"></td><td class="num" id="pm-gp-sum"></td></tr></tbody></table></div></div>'
+    + '<tr class="pm-sum"><td><b>합계</b></td><td class="num">' + pmN(mkt) + '</td><td class="num">' + pmN(our) + '</td><td class="num">' + pmP(mkt ? our / mkt * 100 : 0) + '</td><td class="num"><b>' + pmN(gap) + '</b></td><td id="pm-tg-sum"></td><td id="pm-am-sum"></td><td class="num" id="pm-to-sum"></td><td class="num" id="pm-lf-sum"></td><td class="num" id="pm-gp-sum"></td></tr></tbody></table></div>'
+    + pmStoreBox(gap) + '</div>'
   h += mnTaskCard('common', '이번 달 범용상품 과제')
   el.innerHTML = h + '</div>'
-  pmList(); pmRecalc()
+  pmList(); pmPaint(); pmStoreSum()
 }
 function pmFilter(f){ PM.f = f; renderCommon() }
 function pmList(){
@@ -9413,27 +9453,74 @@ function pmList(){
     .sort(function(a, b){ return PM_CATS.indexOf(a.cat) - PM_CATS.indexOf(b.cat) || b.mkt - a.mkt })
   box.innerHTML = '<div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>분류</th><th>상품</th><th>구분</th><th class="num">월 구매 규모</th><th class="num">구성비</th><th class="num">당사 납품</th><th class="num">미납품</th><th>납품 현황</th></tr></thead><tbody>'
     + rows.map(function(x){ const sh = x.mkt ? x.our / x.mkt * 100 : 0
-      return '<tr><td>' + x.cat + '</td><td><b>' + hmE(x.item) + '</b></td><td><span class="hm-tag ' + (x.excl ? 'b' : 'n') + '">' + (x.excl ? '전용' : '범용') + '</span></td><td class="num">' + pmN(x.mkt) + '</td><td class="num">' + pmP(tot ? x.mkt / tot * 100 : 0) + '</td>'
+      return '<tr><td>' + x.cat + '</td><td><b>' + hmE(x.item) + '</b>' + (x.grp && typeof pmIsPri === 'function' && pmIsPri(x.grp) ? ' <span class="hm-tag y" title="지원팀 우선 상품: ' + hmE(x.grp) + '">우선</span>' : '') + '</td><td><span class="hm-tag ' + (x.excl ? 'b' : 'n') + '">' + (x.excl ? '전용' : '범용') + '</span></td><td class="num">' + pmN(x.mkt) + '</td><td class="num">' + pmP(tot ? x.mkt / tot * 100 : 0) + '</td>'
         + '<td class="num">' + pmN(x.our) + '</td><td class="num">' + (x.gap ? '<b>' + pmN(x.gap) + '</b>' : '–') + '</td>'
         + '<td style="min-width:150px"><div class="pm-bar wide"><i style="width:' + sh + '%"></i></div><span class="hm-sub">' + (x.our ? '납품 ' + pmP(sh) : '미납품') + '</span></td></tr>' }).join('')
     + '</tbody></table></div>'
 }
-// 목표 점유율을 고치면 결과 칸만 다시 계산 (입력 칸은 다시 그리지 않음)
-function pmRecalc(){
-  const cats = pmByCat(pmItems()); let to = 0, up = 0, mkt = 0
+// 목표를 고치면 결과 칸만 다시 계산 (입력 칸은 다시 그리지 않음). src = 'tg' 점유율을 고침 / 'am' 증분 매출을 고침
+function pmR1(n){ return Math.round(n * 10) / 10 }
+function pmRecalc(i, src){
+  const cats = pmByCat(pmItems()), c = i == null ? null : cats[i]
+  if(c && c.mkt){
+    const k = PM.brand + '|' + c.cat, tg = document.getElementById('pm-tg-' + i), am = document.getElementById('pm-am-' + i)
+    if(src === 'am' && am){
+      let d = Number(am.value); if(!isFinite(d)) d = 0
+      d = Math.max(-c.our, Math.min(c.gap, d)); PM.tg[k] = (c.our + d) / c.mkt * 100
+      if(tg) tg.value = pmR1(PM.tg[k])
+    } else if(tg){
+      let v = tg.value === '' ? c.share : Number(tg.value); if(!isFinite(v)) v = c.share
+      v = Math.max(0, Math.min(100, v)); PM.tg[k] = v
+      if(am) am.value = pmR1(c.mkt * v / 100 - c.our)
+    }
+  }
+  pmPaint(cats)
+}
+function pmPaint(cats){
+  cats = cats || pmByCat(pmItems()); let to = 0, mkt = 0, our = 0
+  const set = function(id, tx){ const x = document.getElementById(id); if(x) x.textContent = tx }, sg = function(n){ const r = Math.round(n); return (r > 0 ? '+' : r < 0 ? '−' : '') + pmN(Math.abs(r)) }
   cats.forEach(function(c, i){
-    const e = document.getElementById('pm-tg-' + i); if(!e || !c.mkt) return
-    let v = Number(e.value); if(!isFinite(v)) v = c.share
-    v = Math.max(0, Math.min(100, v)); PM.tg[PM.brand + '|' + c.cat] = v
-    const t = c.mkt * v / 100, d = t - c.our
-    to += t; up += d; mkt += c.mkt
-    const set = function(id, tx){ const x = document.getElementById(id); if(x) x.textContent = tx }
-    set('pm-to-' + i, pmN(t)); set('pm-up-' + i, (d >= 0 ? '+' : '') + pmN(d)); set('pm-gp-' + i, (d >= 0 ? '+' : '') + pmN(d * PM_GP / 100))
+    if(!c.mkt || !document.getElementById('pm-tg-' + i)) return
+    const v = pmTgOf(c), t = c.mkt * v / 100, d = t - c.our
+    to += t; mkt += c.mkt; our += c.our
+    set('pm-to-' + i, pmN(t)); set('pm-lf-' + i, pmN(Math.max(0, c.mkt - t))); set('pm-gp-' + i, sg(d * PM_GP / 100))
+    set('pm-dp-' + i, '개선 ' + (v - c.share >= 0 ? '+' : '−') + Math.abs(pmR1(v - c.share)).toFixed(1) + '%p')
     const b = document.getElementById('pm-tb-' + i); if(b) b.style.width = v + '%'
   })
-  const set = function(id, tx){ const x = document.getElementById(id); if(x) x.textContent = tx }
-  set('pm-tg-sum', mkt ? '목표 ' + pmP(to / mkt * 100) : ''); set('pm-to-sum', pmN(to)); set('pm-up-sum', (up >= 0 ? '+' : '') + pmN(up)); set('pm-gp-sum', (up >= 0 ? '+' : '') + pmN(up * PM_GP / 100))
+  const up = to - our
+  set('pm-tg-sum', mkt ? '목표 ' + pmP(to / mkt * 100) + ' (개선 ' + (up >= 0 ? '+' : '−') + Math.abs(pmR1(up / mkt * 100)).toFixed(1) + '%p)' : '')
+  set('pm-am-sum', sg(up) + ' 백만원'); set('pm-to-sum', pmN(to)); set('pm-lf-sum', pmN(Math.max(0, mkt - to))); set('pm-gp-sum', sg(up * PM_GP / 100))
 }
+// 가맹점 선택으로 목표 산정 (추후 기능 시안): 고른 가맹점의 증분 가능 금액을 더해 분류별 목표로 채움
+const PM_STORE_W = [14, 12, 11, 10, 9, 8, 7, 6]        // 가맹점별 미개척 비중(%) 예시. 나머지는 그 외 가맹점
+const PM_STORE_NM = ['서울 마포', '서울 강남', '경기 성남', '경기 수원', '인천 부평', '부산 해운대', '대전 유성', '광주 광산']
+function pmStoreSel(){ return PM.st[PM.brand] || (PM.st[PM.brand] = {}) }
+function pmStoreBox(gap){
+  const sel = pmStoreSel(), n = Object.keys(sel).length
+  return '<details class="pm-st"' + (n ? ' open' : '') + '><summary>가맹점 선택으로 목표 산정 <span class="hm-tag n">추후 기능 시안</span><span class="hm-sub" id="pm-st-sum"></span></summary>'
+    + '<div class="hm-sub pm-st-note">개선할 가맹점을 고르면, 그 가맹점들의 증분 가능 금액이 분류별 증분 매출 목표로 자동 입력됩니다. (가맹점과 금액은 예시)</div><div class="pm-st-list">'
+    + PM_STORE_W.map(function(w, i){
+      return '<label class="pm-st-i"><input type="checkbox" id="pm-st-' + i + '"' + (sel[i] ? ' checked' : '') + ' onchange="pmStoreToggle(' + i + ',this.checked)"><span><b>예시 가맹점 ' + (i + 1) + '</b> · ' + PM_STORE_NM[i] + '</span><span class="num">+' + pmN(gap * w / 100) + '</span></label>'
+    }).join('') + '</div></details>'
+}
+function pmStoreSum(){
+  const sel = pmStoreSel(), ks = Object.keys(sel), w = ks.reduce(function(s, i){ return s + PM_STORE_W[i] }, 0), e = document.getElementById('pm-st-sum')
+  const gap = pmByCat(pmItems()).reduce(function(s, c){ return s + c.gap }, 0)
+  if(e) e.textContent = ks.length ? ' 선택 ' + ks.length + '곳 · 증분 가능 ' + pmN(gap * w / 100) + '백만원 (미개척의 ' + w + '%)' : ''
+  return w
+}
+function pmStoreToggle(i, on){
+  const sel = pmStoreSel(); if(on) sel[i] = 1; else delete sel[i]
+  const w = pmStoreSum(), cats = pmByCat(pmItems())
+  cats.forEach(function(c, j){
+    if(!c.mkt) return
+    const d = c.gap * w / 100; PM.tg[PM.brand + '|' + c.cat] = (c.our + d) / c.mkt * 100
+    const tg = document.getElementById('pm-tg-' + j), am = document.getElementById('pm-am-' + j)
+    if(tg) tg.value = pmR1(PM.tg[PM.brand + '|' + c.cat]); if(am) am.value = pmR1(d)
+  })
+  pmPaint(cats)
+}
+function pmView(v){ PM.view = v; renderCommon() }
 
 // ── 프랜차이즈 레이더: 순증 · 증가율 숫자를 색과 명도로 구분 (초록 = 증가, 빨강 = 감소, 진할수록 폭이 큼) ──
 function rdHeatLv(k, v){
@@ -9525,6 +9612,194 @@ function rdMapLinks(name){
       + '현재 매장은 인허가 상호 기준이라 실제와 다를 수 있음</span>'
     const sr = box.querySelector('.sr')
     if(sr) sr.insertAdjacentElement('afterend', d); else box.appendChild(d)
+    return out
+  }
+})()
+
+// ════════════════════════════════════════════════════════════════════
+//  로드맵 시안 모듈 (예시 자료 · DB 미사용)
+//   1) 범용상품: 지원팀 우선 상품을 여러 브랜드 · 담당 MA의 마켓맵에 묶어 보기 (밀도의 경제)
+//   2) 거래처 · 재계약: 조건(범용 지급률 · 전용 수취율)을 바꿨을 때의 손익 예상과 조직 합산
+//  ※ 실제 금액 · 손익은 이 파일에 넣지 않음. 실제 자료는 지원팀이 올리는 엑셀 → DB(열람 규칙) 경로로만 연결
+// ════════════════════════════════════════════════════════════════════
+
+// ── 1) 지원팀 우선 상품 ──
+const PM_OWNER = { '예시 브랜드 A (치킨)': '예시 MA 가', '예시 브랜드 B (분식)': '예시 MA 나', '예시 브랜드 C (카페)': '예시 MA 다', '예시 브랜드 D (버거)': '예시 MA 가' }
+// base = 우선 상품으로 지정한 시점의 브랜드별 당사 납품(백만원/월). 지금 납품과의 차이가 지정 후 성과
+const PM_PRI = [
+  { grp: '토마토', since: '2026-11', goal: 60, why: '산지 계약 물량 확보. 여러 브랜드의 물량을 모아 협력사 단가 협상', base: { '예시 브랜드 C (카페)': 0, '예시 브랜드 D (버거)': 0 } },
+  { grp: '식용유 · 튀김유', since: '2026-10', goal: 200, why: '대두유 통합 구매. 합산 취급고로 매입 단가 인하', base: { '예시 브랜드 A (치킨)': 14, '예시 브랜드 B (분식)': 20, '예시 브랜드 D (버거)': 22 } },
+  { grp: '포장재', since: '2026-11', goal: 150, why: '공용 규격으로 묶어 발주. 규격 통일 대상부터 전환', base: { '예시 브랜드 A (치킨)': 12, '예시 브랜드 B (분식)': 2, '예시 브랜드 C (카페)': 16, '예시 브랜드 D (버거)': 10 } }
+]
+function pmIsPri(grp){ return !!grp && PM_PRI.some(function(p){ return p.grp === grp }) }
+function pmBrandItems(b){
+  return (PM_SAMPLE[b] || []).map(function(x){ return { cat: x[0], item: x[1], excl: x[2] === 'Y', our: x[3], mkt: x[4], gap: Math.max(0, x[4] - x[3]), grp: x[5] || '' } }).filter(function(x){ return x.mkt > 0 })
+}
+// 우선 상품 하나를 브랜드별로 펼침: 납품 · 미개척 · 브랜드 안에서의 미개척 순위(범용 기준) · 지정 후 증분
+function pmPriRows(p){
+  return Object.keys(PM_SAMPLE).map(function(b, bi){
+    const items = pmBrandItems(b), mine = items.filter(function(x){ return x.grp === p.grp }); if(!mine.length) return null
+    const sum = function(k){ return mine.reduce(function(s, x){ return s + x[k] }, 0) }
+    const gen = items.filter(function(x){ return !x.excl && x.gap > 0 }).sort(function(a, c){ return c.gap - a.gap })
+    const top = mine.slice().sort(function(a, c){ return c.gap - a.gap })[0], our = sum('our'), base = p.base && p.base[b] != null ? p.base[b] : our
+    return { brand: b, bi: bi, owner: PM_OWNER[b] || '', item: mine.map(function(x){ return x.item }).join(', '), our: our, mkt: sum('mkt'), gap: sum('gap'), rank: gen.indexOf(top) + 1, nGen: gen.length, base: base, inc: our - base }
+  }).filter(Boolean).sort(function(a, c){ return c.gap - a.gap })
+}
+function pmPriSum(rows){
+  const t = { our: 0, mkt: 0, gap: 0, inc: 0, base: 0 }
+  rows.forEach(function(r){ t.our += r.our; t.mkt += r.mkt; t.gap += r.gap; t.inc += r.inc; t.base += r.base })
+  return t
+}
+function pmSg(n){ return (n > 0 ? '+' : n < 0 ? '−' : '') + pmN(Math.abs(n)) }
+function pmGoBrand(bi){ const b = Object.keys(PM_SAMPLE)[bi]; if(!b) return; PM.brand = b; PM.view = 'brand'; renderCommon() }
+// 브랜드 화면: 이 브랜드와 연결된 우선 상품
+function pmPriLinked(){
+  const list = PM_PRI.map(function(p){ const rows = pmPriRows(p), me = rows.find(function(r){ return r.brand === PM.brand }); return me ? { p: p, me: me, t: pmPriSum(rows), n: rows.length } : null }).filter(Boolean)
+  if(!list.length) return ''
+  return '<div class="hm-card pm-lk"><div class="hm-sb"><div class="hm-t">이 브랜드와 연결된 지원팀 우선 상품<small>다른 브랜드의 같은 상품과 물량을 합쳐 구매 경쟁력을 높이는 대상</small></div>'
+    + '<button type="button" class="hm-btn n sm" onclick="pmView(\'pri\')">통합 보기</button></div><div class="pm-lk-l">'
+    + list.map(function(x){
+      return '<div class="pm-lk-i"><span class="hm-tag y">우선</span><b>' + hmE(x.p.grp) + '</b><span class="hm-sub">이 브랜드 미개척 <b>' + pmN(x.me.gap) + '</b>백만원'
+        + (x.me.rank ? ' · 범용 미개척 ' + x.me.nGen + '종 중 ' + x.me.rank + '위' : ' · 미개척 없음') + '</span><span class="hm-sub">연결 브랜드 ' + x.n + '곳 합계: 납품 ' + pmN(x.t.our) + ' · 미개척 ' + pmN(x.t.gap) + '백만원</span></div>'
+    }).join('') + '</div></div>'
+}
+// 통합 화면
+function pmPriView(){
+  const all = PM_PRI.map(function(p){ const rows = pmPriRows(p); return { p: p, rows: rows, t: pmPriSum(rows) } })
+  const flat = all.reduce(function(a, x){ return a.concat(x.rows) }, []), T = pmPriSum(flat)
+  const brands = Array.from(new Set(flat.map(function(r){ return r.brand }))), mas = Array.from(new Set(flat.map(function(r){ return r.owner })))
+  const tile = function(name, v, unit, sub, tone){ return '<div class="hm-card ac-tile"><span class="hm-sub">' + name + '</span><span class="hm-big">' + v + '<small>' + unit + '</small></span><span class="hm-tag ' + tone + '" style="align-self:flex-start">' + sub + '</span></div>' }
+  let h = '<div class="hm-info">지원팀이 우선 상품(군)을 정하면, 각 브랜드 마켓맵의 같은 상품이 자동으로 묶입니다. 브랜드 안에서는 순위가 낮은 상품도, 모으면 협력사 협상의 지렛대가 되는 물량인지 여기서 확인합니다.</div>'
+    + '<div class="hm-g4">' + tile('우선 상품', all.length, '개', '지원팀 지정', 'y') + tile('연결 브랜드', brands.length, '곳', '담당 MA ' + mas.length + '명', 'n')
+    + tile('현재 월 취급고', pmN(T.our), '백만원', '지정 후 ' + pmSg(T.inc) + '백만원', T.inc > 0 ? 'g' : 'n') + tile('미개척 합계', pmN(T.gap), '백만원', '모으면 취급고 ' + (T.our ? pmR1(T.mkt / T.our).toFixed(1) + '배' : pmN(T.mkt) + '백만원'), 'r') + '</div>'
+  all.forEach(function(x, pi){
+    const t = x.t, pct = x.p.goal ? Math.min(100, t.our / x.p.goal * 100) : 0
+    h += '<div class="hm-card pm-pri" id="pm-pri-' + pi + '"><div class="hm-sb"><div class="hm-t">' + hmE(x.p.grp) + '<small>' + hmE(x.p.since) + ' 지정 · ' + hmE(x.p.why) + '</small></div>'
+      + '<div class="pm-goal"><span class="hm-sub">월 취급고 목표 ' + pmN(x.p.goal) + '백만원 중 ' + pmN(t.our) + ' (' + pmP(pct) + ')</span><div class="pm-bar wide"><i style="width:' + pct + '%"></i></div></div></div>'
+      + '<div class="pm-lev"><span>현재 월 취급고 <b>' + pmN(t.our) + '</b></span><span class="pm-arw" aria-hidden="true">→</span><span>미개척 <b>' + pmN(t.gap) + '</b>까지 모으면 <b>' + pmN(t.mkt) + '</b>백만원</span>'
+      + '<span class="hm-tag ' + (t.inc > 0 ? 'g' : 'n') + '">지정 후 ' + pmSg(t.inc) + '백만원</span></div>'
+      + '<div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>브랜드</th><th>담당 MA</th><th>해당 상품</th><th class="num">월 구매 규모</th><th class="num">당사 납품</th><th class="num">미개척</th><th>브랜드 내 순위</th><th class="num">지정 시점 납품</th><th class="num">지정 후 증분</th><th></th></tr></thead><tbody>'
+      + x.rows.map(function(r){
+        return '<tr><td><b>' + hmE(r.brand) + '</b></td><td>' + hmE(r.owner) + '</td><td>' + hmE(r.item) + '</td><td class="num">' + pmN(r.mkt) + '</td><td class="num">' + pmN(r.our) + '</td><td class="num"><b>' + pmN(r.gap) + '</b></td>'
+          + '<td>' + (r.rank ? '<span class="hm-tag ' + (r.rank === 1 ? 'r' : r.rank <= 3 ? 'y' : 'n') + '">범용 미개척 ' + r.rank + '위</span><span class="hm-sub"> / ' + r.nGen + '종</span>' : '<span class="hm-sub">미개척 없음</span>') + '</td>'
+          + '<td class="num">' + pmN(r.base) + '</td><td class="num">' + (r.inc ? '<b class="' + (r.inc > 0 ? 'pm-up' : 'pm-dn') + '">' + pmSg(r.inc) + '</b>' : '–') + '</td>'
+          + '<td><button type="button" class="hm-btn n sm" onclick="pmGoBrand(' + r.bi + ')">마켓맵</button></td></tr>'
+      }).join('')
+      + '<tr class="pm-sum"><td colspan="3"><b>합계</b> <span class="hm-sub">브랜드 ' + x.rows.length + '곳</span></td><td class="num">' + pmN(t.mkt) + '</td><td class="num">' + pmN(t.our) + '</td><td class="num"><b>' + pmN(t.gap) + '</b></td><td></td><td class="num">' + pmN(t.base) + '</td><td class="num"><b>' + pmSg(t.inc) + '</b></td><td></td></tr></tbody></table></div></div>'
+  })
+  // 담당 MA별 기여
+  const by = {}
+  flat.forEach(function(r){ const o = by[r.owner] || (by[r.owner] = { owner: r.owner, brands: {}, n: 0, gap: 0, inc: 0, our: 0 }); o.brands[r.brand] = 1; o.n++; o.gap += r.gap; o.inc += r.inc; o.our += r.our })
+  h += '<div class="hm-card" id="pm-pri-ma"><div class="hm-t">담당 MA별 우선 상품 현황<small>성과 = 지정 시점 대비 납품 증분</small></div><div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>담당 MA</th><th class="num">연결 브랜드</th><th class="num">연결 상품</th><th class="num">당사 납품</th><th class="num">남은 미개척</th><th class="num">지정 후 증분</th></tr></thead><tbody>'
+    + Object.keys(by).map(function(k){ return by[k] }).sort(function(a, c){ return c.inc - a.inc || c.gap - a.gap }).map(function(o){
+      return '<tr><td><b>' + hmE(o.owner) + '</b></td><td class="num">' + Object.keys(o.brands).length + '</td><td class="num">' + o.n + '</td><td class="num">' + pmN(o.our) + '</td><td class="num">' + pmN(o.gap) + '</td><td class="num">' + (o.inc ? '<b class="' + (o.inc > 0 ? 'pm-up' : 'pm-dn') + '">' + pmSg(o.inc) + '</b>' : '–') + '</td></tr>'
+    }).join('') + '</tbody></table></div></div>'
+  return h
+}
+
+// ── 2) 재계약 조건 손익 예상 ──
+// 금액 = 백만원 / 월. sg · sx = 범용 · 전용 매출, rg = 범용 지급률(%), rx = 전용 수취율(%), gp · cm · op = 매출총이익 · 공헌이익 · 영업이익 실적
+const RS_SAMPLE = [
+  { id: 'a', name: '예시 거래처 A (치킨)', div: '예시 사업부 가', team: '예시 1팀', ma: '예시 MA 가', renew: '2027-02-25', sg: 420, sx: 680, rg: 3, rx: 8, gp: 96, cm: 41, op: 18.5 },
+  { id: 'b', name: '예시 거래처 B (분식)', div: '예시 사업부 가', team: '예시 1팀', ma: '예시 MA 나', renew: '2027-05-31', sg: 260, sx: 310, rg: 2, rx: 7, gp: 49, cm: 20, op: 7.5 },
+  { id: 'c', name: '예시 거래처 C (카페)', div: '예시 사업부 가', team: '예시 2팀', ma: '예시 MA 다', renew: '2027-08-31', sg: 180, sx: 520, rg: 4, rx: 9, gp: 66, cm: 30, op: 14 },
+  { id: 'd', name: '예시 거래처 D (버거)', div: '예시 사업부 가', team: '예시 2팀', ma: '예시 MA 라', renew: '2027-03-31', sg: 510, sx: 900, rg: 5, rx: 6, gp: 92, cm: 28, op: -4 },
+  { id: 'e', name: '예시 거래처 E (한식)', div: '예시 사업부 나', team: '예시 3팀', ma: '예시 MA 마', renew: '2027-11-30', sg: 300, sx: 150, rg: 1, rx: 10, gp: 48, cm: 22, op: 9 },
+  { id: 'f', name: '예시 거래처 F (피자)', div: '예시 사업부 나', team: '예시 3팀', ma: '예시 MA 바', renew: '2027-06-30', sg: 220, sx: 480, rg: 3, rx: 8, gp: 60, cm: 25, op: 10 }
+]
+const RS = { id: 'a', adj: {}, lv: '' }
+function rsAcc(){ return RS_SAMPLE.find(function(a){ return a.id === RS.id }) || RS_SAMPLE[0] }
+function rsAdj(a){ return RS.adj[a.id] || { rg: a.rg, rx: a.rx, vol: 0 } }
+function rsChanged(a){ const j = rsAdj(a); return j.rg !== a.rg || j.rx !== a.rx || j.vol !== 0 }
+// 가정: ① 범용 지급률 · 전용 수취율 변화는 해당 매출 × 변화폭만큼 이익에 그대로 반영 ② 매출이 변하면 매출총이익 · 변동비는 같은 비율로, 고정비는 그대로
+function rsCalc(a, j){
+  j = j || rsAdj(a)
+  const k = 1 + j.vol / 100, sg = a.sg * k, sx = a.sx * k
+  const gp = a.gp * k + (j.rx - a.rx) / 100 * sx - (j.rg - a.rg) / 100 * sg, cm = gp - (a.gp - a.cm) * k, op = cm - (a.cm - a.op)
+  return { b: { s: a.sg + a.sx, gp: a.gp, cm: a.cm, op: a.op }, n: { s: sg + sx, gp: gp, cm: cm, op: op }, sg: sg, sx: sx }
+}
+function rsN(n){ return (Math.round(n * 10) / 10).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }
+function rsSg(n){ const r = Math.round(n * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '') + rsN(Math.abs(r)) }
+function rsPct(p, s){ return s ? (Math.round(p / s * 1000) / 10).toFixed(1) + '%' : '–' }
+// 조직 합산을 어디까지 보여 줄지: 구성원 0 · 리더 1(팀) · 사업부장 · 지원팀장 2(사업부) · 사업담당 · 본부장 · 관리자 3(전체)
+function rsMaxLv(){
+  const r = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.role) || ''
+  return r === 'admin' || r === 'biz_manager' || r === 'director' ? 3 : r === 'division_head' || r === 'support_lead' ? 2 : r === 'leader' ? 1 : 0
+}
+function rsDday(d){ const t = new Date(d + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 864e5) }
+function rsCard(){
+  const a = rsAcc(), j = rsAdj(a), dd = rsDday(a.renew), mx = rsMaxLv()
+  const lvs = [['team', '팀'], ['div', '사업부'], ['all', '전체']].slice(0, mx)
+  if(mx && !lvs.some(function(l){ return l[0] === RS.lv })) RS.lv = lvs[lvs.length - 1][0]
+  const inp = function(id, lbl, v, unit, step, cur){ return '<label class="rs-f"><span class="hm-lbl">' + lbl + '</span><span class="pm-in"><input class="hm-in" type="number" step="' + step + '" inputmode="decimal" id="' + id + '" value="' + v + '" oninput="rsInput()"> ' + unit + '</span><span class="hm-sub">' + cur + '</span></label>' }
+  return '<div class="hm-card" id="rs-card"><div class="hm-sb"><div class="hm-t">재계약 조건 손익 예상<small>조건을 올리거나 내렸을 때의 손익 증감</small></div><span class="hm-tag n">시안 · 예시 자료</span></div>'
+    + '<div class="hm-info pm-demo"><b>시안 화면입니다.</b> 거래처와 금액은 구성을 보기 위한 예시이며 실제 수치가 아닙니다. 단위는 백만원 / 월.</div>'
+    + '<div class="rs-top"><label class="rs-f"><span class="hm-lbl">거래처</span><select class="hm-sel" id="rs-acc" onchange="RS.id=this.value;rsRedraw()">' + RS_SAMPLE.map(function(x){ return '<option value="' + x.id + '"' + (x.id === a.id ? ' selected' : '') + '>' + hmE(x.name) + '</option>' }).join('') + '</select>'
+    + '<span class="hm-sub">' + hmE(a.div) + ' · ' + hmE(a.team) + ' · 담당 ' + hmE(a.ma) + '</span></label>'
+    + '<div class="rs-now"><span class="hm-tag ' + (dd <= 90 ? 'y' : 'n') + '">재계약일 ' + hmE(a.renew) + ' (' + (dd >= 0 ? 'D-' + dd : '지남') + ')</span><span class="hm-sub">현재 조건: 범용 ' + a.rg + '% 지급 · 전용 ' + a.rx + '% 수취 · 범용 매출 ' + pmN(a.sg) + ' · 전용 매출 ' + pmN(a.sx) + '</span></div></div>'
+    + '<div class="rs-in">' + inp('rs-rg', '범용 지급률', j.rg, '%', '0.5', '현재 ' + a.rg + '%') + inp('rs-rx', '전용 수취율', j.rx, '%', '0.5', '현재 ' + a.rx + '%') + inp('rs-vol', '매출 변화 예상', j.vol, '%', '1', '조건 변경에 따른 물량 증감')
+    + '<button type="button" class="hm-btn n sm" onclick="rsReset()">현재 조건으로</button></div>'
+    + '<div id="rs-res"></div>'
+    + '<div class="hm-sub rs-note">가정: 범용 지급률 · 전용 수취율의 변화는 해당 매출 × 변화폭만큼 매출총이익 · 공헌이익 · 영업이익에 같은 금액으로 반영. 매출이 변하면 매출총이익과 변동비는 같은 비율로 움직이고 고정비는 그대로.</div>'
+    + (mx ? '<div class="hm-sb rs-orgh"><div class="hm-t" style="font-size:14px">조직 손익 연결<small>거래처별 조정이 팀 · 사업부 합계에 반영됩니다</small></div>' + (lvs.length > 1 ? hmSeg(lvs, RS.lv, 'rsLv') : '') + '</div><div id="rs-org"></div>'
+          : '<div class="hm-sub rs-note">팀 · 사업부 합산 손익은 리더 이상에게 보입니다.</div>')
+    + '</div>'
+}
+function rsPaint(){
+  const a = rsAcc(), j = rsAdj(a), c = rsCalc(a, j), box = document.getElementById('rs-res'); if(!box) return
+  const row = function(name, b, n, sb, sn, rate){
+    const d = n - b, cls = Math.abs(d) < 0.05 ? '' : d > 0 ? 'pm-up' : 'pm-dn'
+    return '<tr><td><b>' + name + '</b></td><td class="num">' + rsN(b) + (rate ? '<div class="ac-sub">' + rsPct(b, sb) + '</div>' : '') + '</td><td class="num">' + rsN(n) + (rate ? '<div class="ac-sub">' + rsPct(n, sn) + '</div>' : '') + '</td>'
+      + '<td class="num"><b class="' + cls + '">' + (Math.abs(d) < 0.05 ? '–' : rsSg(d)) + '</b></td></tr>'
+  }
+  const be = c.sg ? j.rg + c.n.op / c.sg * 100 : null, bx = c.sx ? j.rx - c.n.op / c.sx * 100 : null
+  box.innerHTML = '<div class="ac-wrap"><table class="ac-tbl pm-tbl rs-tbl"><thead><tr><th>구분</th><th class="num">현재</th><th class="num">조정 후</th><th class="num">증감</th></tr></thead><tbody>'
+    + row('매출', c.b.s, c.n.s) + row('매출총이익 (GP율)', c.b.gp, c.n.gp, c.b.s, c.n.s, 1) + row('공헌이익 (률)', c.b.cm, c.n.cm, c.b.s, c.n.s, 1) + row('영업이익 (률)', c.b.op, c.n.op, c.b.s, c.n.s, 1)
+    + '</tbody></table></div><div class="rs-be"><span class="hm-tag ' + (c.n.op >= 0 ? 'g' : 'r') + '">조정 후 영업이익 ' + (c.n.op >= 0 ? '흑자' : '적자') + '</span>'
+    + '<span class="hm-sub">영업이익이 0이 되는 지점: ' + (be == null ? '' : '범용 지급률 ' + (Math.round(be * 10) / 10).toFixed(1) + '%') + (bx == null ? '' : ' 또는 전용 수취율 ' + (Math.round(bx * 10) / 10).toFixed(1) + '%') + ' (다른 조건은 그대로일 때)</span></div>'
+  rsOrg()
+}
+function rsOrg(){
+  const box = document.getElementById('rs-org'); if(!box) return
+  const a = rsAcc(), list = RS_SAMPLE.filter(function(x){ return RS.lv === 'all' || (RS.lv === 'div' ? x.div === a.div : x.div === a.div && x.team === a.team) })
+  const sum = function(l){ const t = { s: 0, s2: 0, b: 0, n: 0 }; l.forEach(function(x){ const c = rsCalc(x); t.s += c.b.s; t.s2 += c.n.s; t.b += c.b.op; t.n += c.n.op }); return t }
+  const line = function(cls, name, sub, t, extra){
+    const d = t.n - t.b
+    return '<tr class="' + cls + '"><td>' + name + (sub ? '<div class="ac-sub">' + sub + '</div>' : '') + '</td><td class="num">' + rsN(t.s2) + '</td><td class="num">' + rsN(t.b) + '</td><td class="num">' + rsN(t.n) + '</td>'
+      + '<td class="num"><b class="' + (Math.abs(d) < 0.05 ? '' : d > 0 ? 'pm-up' : 'pm-dn') + '">' + (Math.abs(d) < 0.05 ? '–' : rsSg(d)) + '</b></td><td class="num">' + rsPct(t.n, t.s2) + '</td><td>' + (extra || '') + '</td></tr>'
+  }
+  let h = '<div class="ac-wrap"><table class="ac-tbl pm-tbl rs-tbl"><thead><tr><th>조직 · 거래처</th><th class="num">매출(조정 후)</th><th class="num">영업이익(현재)</th><th class="num">영업이익(조정 후)</th><th class="num">증감</th><th class="num">영업이익률</th><th>조건</th></tr></thead><tbody>'
+  const divs = Array.from(new Set(list.map(function(x){ return x.div })))
+  divs.forEach(function(dv){
+    const dl = list.filter(function(x){ return x.div === dv })
+    if(RS.lv !== 'team') h += line('rs-div', '<b>' + hmE(dv) + '</b>', '사업부 합계', sum(dl))
+    Array.from(new Set(dl.map(function(x){ return x.team }))).forEach(function(tm){
+      const tl = dl.filter(function(x){ return x.team === tm })
+      h += line('rs-team', '<b>' + hmE(tm) + '</b>', '팀 합계 · 거래처 ' + tl.length + '곳', sum(tl))
+      tl.forEach(function(x){
+        const j = rsAdj(x)
+        h += line('rs-acc' + (x.id === a.id ? ' sel' : ''), hmE(x.name), '담당 ' + hmE(x.ma) + ' · 재계약 ' + hmE(x.renew), sum([x]),
+          '<span class="hm-sub">범용 ' + j.rg + '% · 전용 ' + j.rx + '%' + (j.vol ? ' · 매출 ' + (j.vol > 0 ? '+' : '') + j.vol + '%' : '') + '</span>' + (rsChanged(x) ? ' <span class="hm-tag y">조정</span>' : ''))
+      })
+    })
+  })
+  if(RS.lv === 'all') h += line('pm-sum', '<b>전체 합계</b>', '거래처 ' + list.length + '곳', sum(list))
+  box.innerHTML = h + '</tbody></table></div>'
+}
+function rsInput(){
+  const a = rsAcc(), g = function(id, d){ const e = document.getElementById(id), v = e && e.value !== '' ? Number(e.value) : d; return isFinite(v) ? v : d }
+  RS.adj[a.id] = { rg: Math.max(0, Math.min(30, g('rs-rg', a.rg))), rx: Math.max(0, Math.min(30, g('rs-rx', a.rx))), vol: Math.max(-100, Math.min(200, g('rs-vol', 0))) }
+  rsPaint()
+}
+function rsReset(){ delete RS.adj[rsAcc().id]; rsRedraw() }
+function rsLv(v){ RS.lv = v; rsRedraw() }
+function rsRedraw(){ const old = document.getElementById('rs-card'); if(!old) return; old.outerHTML = rsCard(); rsPaint() }
+// 거래처 · 재계약 화면 아래에 붙임
+;(function(){
+  const _r = renderAcct
+  renderAcct = function(){
+    const out = _r.apply(this, arguments), el = document.getElementById('tab-acct'), hm = el && el.querySelector('.hm')
+    if(hm && isLoggedIn() && !document.getElementById('rs-card')){ hm.insertAdjacentHTML('beforeend', rsCard()); rsPaint() }
     return out
   }
 })()
