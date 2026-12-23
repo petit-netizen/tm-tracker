@@ -425,6 +425,7 @@ function _orgFromLocal(){ try{ return JSON.parse(localStorage.getItem('org_struc
 async function loadOrgM(){
   try{
     const { data } = await sb.from('app_config').select('value').eq('key','app_snapshot').maybeSingle()
+    try{ window.V2M = (data && data.value && data.value.v2 && data.value.v2.start) ? data.value.v2 : null }catch(e){ window.V2M = null }   // 2.0 시작일·우선 배정 (PC와 같은 값)
     if(data && data.value && data.value.org && (data.value.org.divisions||[]).length) MORG = data.value.org
   }catch(e){ console.error('조직 스냅샷 로드 실패', e) }
   if(!MORG) MORG = _orgFromLocal()
@@ -480,28 +481,34 @@ function _workdaysBetweenM(startExcl, endIncl){
   }
   return arr
 }
-function _dbForWorkdayM(list, idx){
+function _dbForWorkdayM(list, idx, v2){
   if(!list.length) return null
   // ⚠ PC(index.html)와 동일: 배정 순서는 branches_base(레이더 전환 직전 가맹점수) 우선, 동률은 id 순
   const _k=function(r){ return r.branches_base!=null ? r.branches_base : (r.branches||0) }
-  const sorted=[...list].sort((a,b)=>(_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
+  const _pl=(v2 && window.V2M && Array.isArray(window.V2M.priority)) ? window.V2M.priority : []
+  const _p=function(r){ const i=_pl.indexOf(r.name); return i<0 ? 0 : _pl.length-i }   // 2.0: 유망 브랜드 우선 (PC와 동일)
+  const sorted=[...list].sort((a,b)=>(_p(b)-_p(a)) || (_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
   return sorted[idx % sorted.length]
 }
 // PC의 getAssignedForDate와 동일 로직 (모바일판)
 function getAssignedForDateM(ma, targetDate){
   const allAssigned = DB_ALL.filter(r=>r.assign1===ma && r.is_target!==false)
   if(!allAssigned.length) return { today:[], carryover:[], total:[] }
-  const workdays = _workdaysBetweenM(CAMPAIGN_START, targetDate)
-  const performed = new Set(MY_LOGS_ALL.filter(l=>l.ma_name===ma).map(l=>l.company))
+  // 2.0 시작일 이후: 배정 순환·수행 판정을 시작일부터 다시 셈 (PC의 getAssignedForDate와 동일)
+  const _v2 = !!(window.V2M && window.V2M.start && targetDate >= window.V2M.start)
+  let _st = CAMPAIGN_START
+  if(_v2){ const p=window.V2M.start.split('-').map(Number), d=new Date(p[0],p[1]-1,p[2]); d.setDate(d.getDate()-1); const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); if(ds>_st) _st=ds }
+  const workdays = _workdaysBetweenM(_st, targetDate)
+  const performed = new Set(MY_LOGS_ALL.filter(l=>l.ma_name===ma && (!_v2 || l.log_date >= window.V2M.start)).map(l=>l.company))
   const todayIdx = workdays.indexOf(targetDate)
   if(todayIdx<0) return { today:[], carryover:[], total:[] }
   const carryover=[]
   for(let i=0;i<todayIdx;i++){
     const wd=workdays[i]
-    const a=_dbForWorkdayM(allAssigned,i)
+    const a=_dbForWorkdayM(allAssigned,i,_v2)
     if(a && !performed.has(a.name)) carryover.push({...a, _dueDate:wd})
   }
-  const todayDb=_dbForWorkdayM(allAssigned,todayIdx)
+  const todayDb=_dbForWorkdayM(allAssigned,todayIdx,_v2)
   const today = todayDb ? [todayDb] : []
   const carryNames=new Set(carryover.map(r=>r.name))
   const todayFinal=today.filter(r=>!carryNames.has(r.name))

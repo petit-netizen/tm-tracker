@@ -492,6 +492,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--tn-green);box-shadow:
 .pv-exbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;background:var(--bg2);border:1px solid var(--b3);border-radius:6px;padding:8px 12px;margin-bottom:8px}
 .pv-exbar b{font-size:13px}.pv-exbar select{font-size:12px;padding:4px 8px}
 .pv-ck,.tlt th input[type=checkbox]{width:16px;height:16px;padding:0;accent-color:var(--tn-act);cursor:pointer}
+/* 키워드 자세히 보기 */
+.hm-kb{padding:16px;display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.hm-kb-name{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.hm-kb .hm-bf-tile{background:var(--hc)}
+.hm-kb-bars{display:flex;align-items:flex-end;gap:4px;height:74px;padding-bottom:2px;border-bottom:1px solid var(--hbd)}
+.hm-kb-bars i{flex:1;min-width:4px;border-radius:3px 3px 0 0;background:var(--tn-mint)}
+.hm-kb-bars i.on{background:var(--hb)}
+.hm-kb .hm-nl li a.hm-lk{word-break:break-all}
+/* 유망 브랜드: 개점·폐점 구분, 합계 */
+.hm-rd-oc{width:150px;flex-shrink:0;display:flex;gap:8px;justify-content:flex-end;font-size:12px;font-weight:700;white-space:nowrap}
+.hm-rd-oc .o{color:var(--hgf)}.hm-rd-oc .c{color:var(--hrf)}
+.hm-rd-sum{display:flex;gap:14px;justify-content:flex-end;flex-wrap:wrap;font-size:13px;border-top:1px solid var(--hl);padding-top:10px;color:var(--hm)}
+.hm-rd-sum b{color:var(--ht)}
+@media(max-width:640px){.hm-rd-oc{width:auto;flex-direction:column;gap:0;align-items:flex-end}}
+.hm-rd-nm{width:150px;flex-shrink:0;min-width:0}
+.hm-rd-v{width:84px;text-align:right;flex-shrink:0}
+@media(max-width:640px){#hm-radar .hm-track{display:none}.hm-rd-nm{width:auto;flex:1 1 0}.hm-rd-v{width:70px}}
 </style>
 </head>
 <body>
@@ -1335,6 +1352,7 @@ async function pushConfigSnapshot(){
         maStatus: (typeof MA_STATUS!=='undefined'?MA_STATUS:{}),
         customOff: (typeof CUSTOM_OFF_DAYS!=='undefined'?CUSTOM_OFF_DAYS:[]),
         campaignStart: (typeof CAMPAIGN_START!=='undefined'?CAMPAIGN_START:null),
+        v2: (typeof V2!=='undefined' && V2 ? { start: V2.start || '', priority: V2.priority || [], small: (typeof v2Small==='function' ? v2Small() : 5) } : null),   // 2.0 시작일·우선 배정 (hm_v2)
         updatedAt: new Date().toISOString()
       },
       updated_at: new Date().toISOString()
@@ -1558,13 +1576,15 @@ function getAssignedForDate(ma, targetDate){
   if(!allAssigned.length) return { today:[], carryover:[], total:[] }
 
   // 시작 기준(캠페인 시작일 + 사업부 시작일 반영) 다음날~targetDate까지의 근무일
-  const workdays = _workdaysBetween(_maEffStartExcl(ma), targetDate)
+  // 2.0 시작일 이후: 배정 순환과 수행 판정을 시작일부터 다시 셈 (이전 기록은 이력으로만 남음)
+  const _v2 = (typeof v2On==='function') && v2On(targetDate)
+  const workdays = _workdaysBetween(_v2 ? v2StartExcl(_maEffStartExcl(ma)) : _maEffStartExcl(ma), targetDate)
 
   // 각 근무일에 배정됐어야 할 거래처 계산 (라운드로빈 순환)
   // 단, 이미 TM 기록이 있는 거래처는 '수행 완료'로 처리
   const performed = new Set(
     CACHE.logs
-      .filter(l=>l.ma_name===ma)
+      .filter(l=>l.ma_name===ma && (!_v2 || l.log_date >= V2.start))
       .map(l=>l.company)
   )
 
@@ -1576,14 +1596,14 @@ function getAssignedForDate(ma, targetDate){
   const carryover = []
   for(let i=0; i<todayIdx; i++){
     const wd = workdays[i]
-    const assigned = _getDbForWorkday(allAssigned, i)
+    const assigned = _getDbForWorkday(allAssigned, i, _v2)
     if(assigned && !performed.has(assigned.name)){
       carryover.push({...assigned, _dueDate: wd})
     }
   }
 
   // 오늘치 신규 배정
-  const todayDb = _getDbForWorkday(allAssigned, todayIdx)
+  const todayDb = _getDbForWorkday(allAssigned, todayIdx, _v2)
   const today = todayDb ? [todayDb] : []
 
   // 중복 제거 (이월에 오늘치 같은 거래처가 있으면 한 번만)
@@ -1595,12 +1615,13 @@ function getAssignedForDate(ma, targetDate){
 }
 
 // 근무일 배열에서 i번째 날에 해당하는 거래처 (라운드로빈)
-function _getDbForWorkday(dbList, dayIndex){
+function _getDbForWorkday(dbList, dayIndex, v2){
   if(!dbList.length) return null
   // 가맹점 많은 순 정렬 유지
   // ⚠ 정렬 기준은 branches_base(레이더 전환 직전 가맹점수) 우선 — branches는 레이더 매장 수로 매일 바뀌므로 그대로 쓰면 배정 순서·이월 목록이 매일 흔들림
   const _k = function(r){ return r.branches_base != null ? r.branches_base : (r.branches || 0) }
-  const sorted = [...dbList].sort((a,b)=>(_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
+  const _p = function(r){ return (v2 && typeof v2Prio==='function') ? v2Prio(r) : 0 }   // 2.0: 유망 브랜드 우선
+  const sorted = [...dbList].sort((a,b)=>(_p(b)-_p(a)) || (_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
   return sorted[dayIndex % sorted.length]
 }
 
@@ -1664,6 +1685,7 @@ async function loadConfigSnapshot(){
     if(snap.maStatus && typeof snap.maStatus==='object'){ MA_STATUS = snap.maStatus; try{ localStorage.setItem('ma_status_v1', JSON.stringify(MA_STATUS)) }catch(e){} }
     if(Array.isArray(snap.customOff)){ CUSTOM_OFF_DAYS = snap.customOff }
     if(snap.campaignStart){ CAMPAIGN_START = snap.campaignStart }
+    if(snap.v2 && typeof snap.v2==='object' && typeof V2!=='undefined'){ V2.start = snap.v2.start || ''; V2.priority = Array.isArray(snap.v2.priority) ? snap.v2.priority : []; if(+snap.v2.small >= 1) V2.small = +snap.v2.small; V2._ps = null }
     if(typeof refreshOrgDerived==='function') refreshOrgDerived()
     const _teamNames = (ORG.divisions||[]).flatMap(function(d){ return (d.teams||[]).map(function(t){ return t.name+'('+ (t.members||[]).length +'명)' }) })
     console.log('[조직] 스냅샷 로드 완료 · 팀:', _teamNames.join(', '))
@@ -4964,7 +4986,7 @@ function renderCum(){
   let h = '<div class="stl">월별 누적 현황</div>'
 
   // ── 연도 선택 (캠페인 기간에 속한 연도만) ──
-  if(years.length > 1){
+  if(years.length >= 1){   // 연도 선택은 항상 표시
     h += '<div class="mon-sel" style="margin-bottom:.6rem">'
     years.forEach(function(y){
       const on = y === selYear ? ' on' : ''
@@ -5058,6 +5080,8 @@ function setCumYear(y){
     window.CUM_MONTH = months[0]
     window.CUM_FN_MODE = 'month'
     window.CUM_FN_ANCHOR = months[0] + '-01'
+  } else {
+    alert(y + '년 자료는 아직 없습니다.' + ((typeof V2!=='undefined' && V2 && V2.start && V2.start.slice(0,4)===y) ? '\n2.0 시작일(' + V2.start + ')부터 표시됩니다.' : ''))
   }
   renderCum()
 }
@@ -5107,6 +5131,8 @@ function campaignYears(){
     const y = ym.split('-')[0]
     if(years.indexOf(y)<0) years.push(y)
   })
+  // 2.0 시작 연도는 아직 오지 않았어도 단추로 보여 줌
+  if(typeof V2!=='undefined' && V2 && V2.start && years.indexOf(V2.start.slice(0,4))<0) years.push(V2.start.slice(0,4))
   return years
 }
 
@@ -6802,7 +6828,7 @@ function hmHome(){
   if(el.dataset.k !== key){
     el.dataset.k = key; HM.formKey = ''
     const sw = (mgr && mem) ? '<div>' + hmSeg([['mgr','수행 현황'],['me','내 과제']], HM.view, 'hmView') + '</div>' : ''
-    const tail = '<div id="hm-trend"></div><div class="hm-row"><div class="hm-card hm-grow" id="hm-radar"></div>' + (HM.view === 'me' ? '<div class="hm-card hm-side" id="hm-month"></div>' : '') + '</div>'
+    const tail = '<div id="hm-trend"></div>' + (HM.view === 'me' ? '<div class="hm-row"><div class="hm-card hm-side" id="hm-month"></div></div>' : '')   // 이달의 유망 브랜드(#hm-radar)는 트렌드 영역 맨 위로 옮김
     el.innerHTML = '<div class="hm">' + sw + (HM.view === 'me'
       ? '<div id="hm-head"></div><div id="hm-brief"></div><div id="hm-cards" class="hm-g4"></div><div class="hm-row"><div class="hm-card hm-grow" id="hm-form"></div><div class="hm-card hm-side" id="hm-logs"></div></div>' + tail
       : '<div id="hm-mgr" style="display:flex;flex-direction:column;gap:16px"></div>' + tail) + '</div>'
@@ -6819,7 +6845,8 @@ function hmMine(){
   const me = pvMe(), today = pvToday(), ym = pvYM(), c = hmCtx(), out = []
   // 1) TM (매일)
   const r = hmDay(c, me, today), as = (typeof getAssignedForDate === 'function') ? getAssignedForDate(me, today) : { total:[] }
-  const mine = CACHE.logs.filter(function(l){ return l.ma_name === me })
+  const _v2 = (typeof v2On === 'function') && v2On(today)   // 2.0 시작 뒤에는 시작일 이후 기록만 수행으로 봄
+  const mine = CACHE.logs.filter(function(l){ return l.ma_name === me && (!_v2 || l.log_date >= V2.start) })
   const doneCo = {}; mine.forEach(function(l){ doneCo[l.company] = 1 })
   const seenCo = {}
   HM._t = (as.total || []).filter(function(x){ if(doneCo[x.name] || seenCo[x.name]) return false; seenCo[x.name] = 1; return true })   // 같은 거래처가 여러 날 이월돼도 한 번만
@@ -7098,10 +7125,11 @@ function hmDrawTrend(){
   }).join('')
   el.innerHTML = '<div class="hm-trend"><div class="hm-sb"><div class="hm-t">네이버 외식 트렌드</div><div class="hm-sub">'
     + (HM.trendDay ? '네이버 검색량 증가 순 · 최근 4주와 직전 4주 비교 · ' + pvMD(HM.trendDay) + ' 수집' : (HM.trendOk ? '아직 수집된 자료가 없습니다 (수집 프로그램 연결 후 표시)' : '트렌드 자료를 불러오지 못했습니다')) + '</div></div>'
-    + issueCard + '<div class="hm-g3">' + cols + '</div>'
+    + '<div class="hm-card" id="hm-radar"></div>' + '<div class="hm-g3">' + cols + '</div>' + issueCard
     + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'
     + (has ? '<button type="button" class="hm-btn n sm" onclick="HM.trMore=!HM.trMore;hmDrawTrend()">' + (HM.trMore ? '줄여 보기' : '더보기 (10위까지)') + '</button>' : '')
     + (canX ? '<button type="button" class="hm-btn n sm" onclick="hmKwOpen()">키워드 관리</button>' : '') + '</div></div>'
+  hmDrawRadar()   // 이달의 유망 브랜드: 트렌드 영역 맨 위 칸
 }
 // 키워드 제거 (리더 이상): 모든 사용자 화면에서 바로 빠지고, 다음 수집부터 후보에서도 제외
 async function hmTrendBlock(i){
@@ -7176,18 +7204,21 @@ function hmDrawRadar(){
     const lo = HM.rdSize === 's' ? 1 : HM.rdSize === 'm' ? 6 : 21, hi = HM.rdSize === 's' ? 5 : HM.rdSize === 'm' ? 20 : Infinity
     const rows = RD.rows.filter(function(b){ return !b.ftc_deleted && (b.stores || 0) >= lo && (b.stores || 0) <= hi }).map(function(b){
       const net = days === 30 ? b.net30 : b.net90, base = (b.stores || 0) - net
-      return { name:b.name, stores:b.stores || 0, net:net, fresh: base <= 0, rate: base > 0 ? net / base * 100 : 0 }
+      return { name:b.name, stores:b.stores || 0, net:net, op:(days === 30 ? b.open30 : b.open90) || 0, cl:(days === 30 ? b.close30 : b.close90) || 0, fresh: base <= 0, rate: base > 0 ? net / base * 100 : 0 }
     }).filter(function(r){ return r.net > 0 })
     rows.sort(function(a, b){ return cnt ? (b.net - a.net || b.stores - a.stores) : ((b.fresh - a.fresh) || (a.fresh ? b.net - a.net : b.rate - a.rate) || b.net - a.net) })
     const top = rows.slice(0, HM.rdMore ? 10 : 5)
     const max = cnt ? (top[0] ? top[0].net : 1) : Math.max.apply(null, top.filter(function(r){ return !r.fresh }).map(function(r){ return r.rate }).concat([1]))
+    const sum = top.reduce(function(a, r){ a.o += r.op; a.c += r.cl; a.n += r.net; return a }, { o:0, c:0, n:0 })
     body = top.length ? '<div style="display:flex;flex-direction:column;gap:11px">' + top.map(function(r, i){
       const v = cnt ? r.net : r.rate, w = r.fresh && !cnt ? 100 : Math.min(100, Math.max(5, Math.round(v / max * 100)))
       return '<div style="display:flex;align-items:center;gap:12px"><span class="hm-rk' + (i < 3 ? ' t' : '') + '">' + (i + 1) + '</span>'
-        + '<div style="width:130px;flex-shrink:0;min-width:0"><div class="hm-el" style="font-size:14px;font-weight:700" title="' + hmE(r.name) + '">' + hmE(r.name) + '</div><div class="hm-sub">현재 ' + r.stores.toLocaleString() + '곳</div></div>'
+        + '<div class="hm-rd-nm"><div class="hm-el" style="font-size:14px;font-weight:700" title="' + hmE(r.name) + '">' + hmE(r.name) + '</div><div class="hm-sub">현재 ' + r.stores.toLocaleString() + '곳</div></div>'
         + '<div class="hm-track"><div style="width:' + w + '%;' + (cnt ? '' : 'background:#12B886') + '"></div></div>'
-        + '<div style="width:64px;text-align:right;font-size:14px;font-weight:700;flex-shrink:0">' + (cnt ? '+' + r.net + '곳' : (r.fresh ? '신규' : '+' + (r.rate >= 100 ? Math.round(r.rate) : r.rate.toFixed(1)) + '%')) + '</div></div>'
-    }).join('') + '</div>'
+        + '<div class="hm-rd-oc"><span class="o">개점 +' + r.op.toLocaleString() + '</span><span class="c">폐점 −' + r.cl.toLocaleString() + '</span></div>'
+        + '<div class="hm-rd-v"><div style="font-size:14px;font-weight:700">' + (cnt ? '+' + r.net + '곳' : (r.fresh ? '신규' : '+' + (r.rate >= 100 ? Math.round(r.rate) : r.rate.toFixed(1)) + '%')) + '</div><div class="hm-sub">' + (cnt ? '순증' : '순증 +' + r.net + '곳') + '</div></div></div>'
+    }).join('')
+      + '<div class="hm-rd-sum"><b>표시된 ' + top.length + '곳 합계</b><span>개점 +' + sum.o.toLocaleString() + '</span><span>폐점 −' + sum.c.toLocaleString() + '</span><b>순증 ' + (sum.n >= 0 ? '+' : '') + sum.n.toLocaleString() + '곳</b></div></div>'
       + (rows.length > 5 ? '<div style="text-align:center"><button type="button" class="hm-btn o sm" onclick="HM.rdMore=!HM.rdMore;hmDrawRadar()">' + (HM.rdMore ? '5위까지만 보기' : '더보기 (10위까지)') + '</button></div>' : '')
       : '<div class="hm-sub" style="font-size:13px">이 조건에서 매장이 늘어난 브랜드가 없습니다.</div>'
   }
@@ -7581,7 +7612,77 @@ function hmT3View(v){ HM.t3v = v; HM.t3more = false; hmDrawTrend() }
 function hmT3Ind(v){ HM.t3ind = v; HM.t3more = false; hmDrawTrend() }
 function hmT3New(){ HM.t3new = !HM.t3new; hmDrawTrend() }
 function hmT3K(v){ HM.t3k = v; HM.t3kmore = false; HM.t3sel = ''; hmDrawTrend() }
-function hmT3Word(i){ const k = HM._t3w && HM._t3w[i]; HM.t3sel = (HM.t3sel === k) ? '' : k; hmDrawTrend() }
+function hmT3Word(i){ const k = HM._t3w && HM._t3w[i]; HM.t3sel = (HM.t3sel === k) ? '' : k; hmDrawTrend(); if(HM.t3sel) hmKbLoad(String(HM.t3sel).split('|').slice(1).join('|')) }
+// ── 키워드 자세히 보기: 왜 움직이는지(검색 흐름 + 최근 기사·블로그) ──
+// 자료는 TM 브리핑과 같은 표(tm_brief)를 씀: 이름 = 키워드. 아침 사전 준비 때 미리 만들어지고, 없으면 여기서 요청(10분 안팎)
+HM.kb = HM.kb || {}; HM._kbReq = HM._kbReq || {}; HM._kbPoll = 0
+async function hmKbLoad(kw, quiet){
+  if(!kw || HM.kbOff) return
+  const res = await sb.from('tm_brief').select('*').eq('name', kw)
+  if(res.error){ HM.kbOff = true; return }
+  const b = (res.data || [])[0]
+  if(b) HM.kb[kw] = b
+  if((!b || b.day < pvToday()) && !HM._kbReq[kw]){
+    HM._kbReq[kw] = 1
+    const up = await sb.from('tm_brief_req').upsert([{ name: kw, q: kw, requested_by: pvMe(), requested_at: new Date().toISOString() }], { onConflict: 'name' }).select()
+    if(up.error) console.warn('키워드 자료 요청 실패', up.error.message)
+  }
+  if(!b && !quiet){   // 아직 없으면 1분마다 다시 확인 (최대 12번, 다른 낱말을 고르면 멈춤)
+    clearTimeout(HM._kbTm); HM._kbPoll = 0
+    const tick = function(){
+      if(String(HM.t3sel).split('|').slice(1).join('|') !== kw || HM.kb[kw] || ++HM._kbPoll > 12) return
+      hmKbLoad(kw, true).then(function(){ if(HM.kb[kw]) hmDrawTrend(); else HM._kbTm = setTimeout(tick, 60000) })
+    }
+    HM._kbTm = setTimeout(tick, 60000)
+  }
+  if(String(HM.t3sel).split('|').slice(1).join('|') === kw && !quiet) hmDrawTrend()
+}
+const HM_KB_WHY = { '신메뉴':'관련 신메뉴 출시가 이어지고 있음', '가격행사':'할인·행사 소식으로 화제', '협업굿즈':'협업·굿즈 소식으로 화제', '방송SNS':'방송·SNS 노출로 화제', '출점':'관련 매장 출점 소식이 많음', '주의':'사건성 기사가 많음 — 대화에서 언급 주의' }
+const HM_KB_USE = { '태동':'막 오르는 단계 — 이 메뉴를 먼저 낸 브랜드에 원재료·반제품을 선제 제안하기 좋은 때', '확산':'여러 브랜드가 따라 내는 단계 — 아직 메뉴가 없는 브랜드에 도입 제안, 물량 확보·단가 조건이 화제',
+  '계절':'해마다 돌아오는 수요 — 시즌 한정 메뉴의 원재료 사전 확보와 시즌 종료 뒤 대체 품목을 함께 제안', '둔화':'관심이 식는 단계 — 재고 부담·대체 메뉴 이야기를 꺼내기 좋음', '대중화':'꾸준히 팔리는 기본 메뉴 — 원가 절감형 대체 품목과 안정 공급이 화제', '유지':'뚜렷한 방향 없음 — 다른 화제와 함께 가볍게 언급' }
+function hmKbDetail(k, rank, total, note, xBtnHtml){
+  const T = HM.t3, kw = k.keyword, bf = HM.kb[kw], tone = HM_T3_STAGE[k.stage] || 'n'
+  const pct = function(v){ return v == null ? '–' : (v >= 0 ? '+' : '') + Math.min(Math.round(v), 99999).toLocaleString() + '%' }
+  const link = function(u, t){ return /^https?:\/\//.test(u || '') ? '<a class="hm-lk" href="' + hmE(u) + '" target="_blank" rel="noopener noreferrer">' + hmE(t || '') + '</a>' : '<span>' + hmE(t || '') + '</span>' }
+  const tile = function(l, v, s){ return '<div class="hm-bf-tile"><span class="hm-sub">' + l + '</span><span class="v">' + v + '</span>' + (s ? '<span class="hm-t3m">' + s + '</span>' : '') + '</div>' }
+  // 검색 흐름 막대 (4주 단위, 왼쪽이 약 1년 전 · 오른쪽이 최근 4주)
+  const sp = (k.spark || []).map(function(v){ return +v || 0 }), mx = Math.max.apply(null, sp.concat([0.000001]))
+  const bars = sp.length ? '<div class="hm-kb-bars" role="img" aria-label="최근 1년 검색 흐름">' + sp.map(function(v, i){ return '<i class="' + (i === sp.length - 1 ? 'on' : '') + '" style="height:' + Math.max(4, Math.round(v / mx * 100)) + '%" title="' + (i === sp.length - 1 ? '최근 4주' : (sp.length - 1 - i) * 4 + '주 전') + '"></i>' }).join('') + '</div><div class="hm-sb hm-sub"><span>약 1년 전</span><span>최근 4주</span></div>' : ''
+  // 왜 움직이나: 검색 흐름 + 기사 유형 + 함께 나온 브랜드·메뉴
+  const why = [], m = Math.round(k.mom || 0), st = k.streak || 0
+  if(k.stage === '태동') why.push('검색이 직전 4주보다 ' + pct(k.mom) + ' — 평소의 3배 이상으로 막 오르기 시작한 말.')
+  else if(k.stage === '확산') why.push((st >= 2 ? st + '구간(4주 단위) 연속 상승, ' : '') + '직전 4주보다 ' + pct(k.mom) + ' — 여러 곳으로 퍼지는 중.')
+  else if(k.stage === '계절') why.push('1년 전 같은 시기에도 올랐던 계절 수요. 직전 4주보다 ' + pct(k.mom) + (k.yoy != null ? ', 지난해 같은 때보다 ' + pct(k.yoy) : '') + '.')
+  else if(k.stage === '둔화') why.push('정점보다 20% 이상 내려온 상태. 직전 4주보다 ' + pct(k.mom) + (k.yoy != null ? ', 지난해 같은 때보다 ' + pct(k.yoy) : '') + '.')
+  else why.push('큰 변동 없이 꾸준히 찾는 말. 직전 4주보다 ' + pct(k.mom) + (k.yoy != null ? ', 지난해 같은 때보다 ' + pct(k.yoy) : '') + '.')
+  let newsH = '', blogH = ''
+  if(bf){
+    const news = bf.news || [], blogs = bf.blogs || [], cnt = {}
+    news.forEach(function(n){ if(n.ty) cnt[n.ty] = (cnt[n.ty] || 0) + 1 })
+    const top = bf.rtype || Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a] })[0]
+    if(top && HM_KB_WHY[top]){ const ex = news.filter(function(n){ return n.ty === top })[0]; why.push('최근 60일 기사 ' + (bf.news_n || news.length) + '건 — ' + HM_KB_WHY[top] + '.' + (ex ? ' 예: ' + link(ex.l, ex.t) : '')) }
+    else if((bf.news_n || 0) > 0) why.push('최근 60일 동안 제목에 이 말이 들어간 기사 ' + bf.news_n + '건' + (bf.blog_n ? ', 블로그 글 ' + bf.blog_n + '건' : '') + '.')
+    else if((bf.blog_n || 0) > 0) why.push('기사는 드물고 블로그 글 ' + bf.blog_n + '건 — 소비자 후기 중심으로 언급되는 말.')
+    else why.push('최근 60일 동안 제목에 이 말이 들어간 기사·블로그가 거의 없음 — 검색 수요 위주.')
+    if((bf.menus || []).length) why.push('기사에 나온 신메뉴: ' + bf.menus.slice(0, 4).map(hmE).join(', ') + '.')
+    // 제목에 함께 나온 브랜드 (검색 지표가 있는 브랜드 이름과 대조, 3글자 이상만)
+    const flat = news.concat(blogs).map(function(n){ return hmT3Norm(n.t) }).join(' '), seen = {}, kwN = hmT3Norm(kw)
+    const brands = (T.bs || []).filter(function(b){ const n = hmT3Norm(b.keyword); if(n.length < 3 || n === kwN || seen[n] || flat.indexOf(n) < 0) return false; seen[n] = 1; return true }).slice(0, 5).map(function(b){ return b.keyword })
+    if(brands.length) why.push('제목에 함께 나온 브랜드: ' + brands.map(hmE).join(', ') + '.')
+    const item = function(n, tag){ return '<div class="hm-bf-item"><span class="hm-t3m">' + hmE(String(n.d || '').slice(5).replace('-', '/')) + '</span>' + (tag && n.ty && HM_T3_RTYPE[n.ty] ? hmT3RTag(n.ty) : '') + '<span style="min-width:0">' + link(n.l, n.t) + '</span></div>' }
+    if(news.length) newsH = '<div><span class="hm-lbl">최근 뉴스</span>' + news.slice(0, 5).map(function(n){ return item(n, true) }).join('') + '</div>'
+    if(blogs.length) blogH = '<div><span class="hm-lbl">블로그 반응</span>' + blogs.slice(0, 4).map(function(n){ return item(n, false) }).join('') + '</div>'
+  }
+  return '<div class="hm-cd hm-kb"><div class="hm-sb"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class="hm-kb-name">' + hmE(kw) + '</b><span class="hm-tag ' + tone + '">' + hmE(k.stage || '') + '</span><span class="hm-sub">' + hmE(HM_T3_STAGE_TIP[k.stage] || '') + '</span></div>'
+    + '<div style="display:flex;gap:6px;align-items:center">' + (xBtnHtml || '') + '<button type="button" class="hm-btn n sm" onclick="HM.t3sel=\'\';hmDrawTrend()">닫기</button></div></div>'
+    + '<div class="hm-row" style="align-items:stretch"><div class="hm-bf-tiles" style="flex:1 1 320px">' + tile('검색량 순위', rank + '위', '메뉴·소재 ' + total + '개 중') + tile('직전 4주 대비', pct(k.mom), st >= 2 ? st + '구간 연속 상승' : '') + tile('지난해 같은 때 대비', pct(k.yoy), k.yoy == null ? '1년 전 기록 없음' : '') + '</div>'
+    + '<div style="flex:1 1 260px;min-width:0"><span class="hm-lbl">최근 1년 검색 흐름 (4주 단위)</span>' + bars + '</div></div>'
+    + '<div><span class="hm-lbl">왜 움직이나</span><ul class="hm-nl">' + why.map(function(w){ return '<li>' + w + '</li>' }).join('') + '</ul></div>'
+    + (bf ? ((newsH || blogH) ? '<div class="hm-bf-cols">' + newsH + blogH + '</div>' : '') : '<div class="hm-info">' + (HM.kbOff ? '기사·블로그 자료를 불러오지 못했습니다.' : '<b>기사·블로그를 모으는 중</b> (10분 안팎) — 준비되면 이 칸에 왜 화제인지와 최근 글이 표시됩니다.') + '</div>')
+    + (note ? '<div style="font-size:14px"><span class="hm-tag k" style="margin-right:6px">영업 포인트</span>' + hmE(note) + '</div>' : '')
+    + (HM_KB_USE[k.stage] ? '<div style="font-size:13px"><span class="hm-tag n" style="margin-right:6px">활용 힌트</span>' + hmE(HM_KB_USE[k.stage]) + '</div>' : '')
+    + (bf && bf.day ? '<div class="hm-sub">기사·블로그 ' + pvMD(bf.day) + ' 수집 · 제목에 이 말이 들어간 최근 60일 글 기준</div>' : '') + '</div>'
+}
 // 뜨는 브랜드 → 오늘의 TM 기록 칸으로 (대상 브랜드를 채워 줌)
 function hmT3Tm(i){
   const name = HM._t3rows && HM._t3rows[i]; if(!name) return
@@ -7679,7 +7780,7 @@ function hmDrawTrend3(){
     const sel = HM.t3sel && words.filter(function(x){ return x.k.kind + '|' + x.k.keyword === HM.t3sel })[0]
     kBody = (words.length ? '<div class="hm-cloud" id="hm-cloud" role="list" aria-label="메뉴·소재 워드 클라우드"></div>'
       + '<div class="hm-cl"><span><i class="st-g"></i>확산</span><span><i class="st-b"></i>태동</span><span><i class="st-y"></i>계절</span><span><i class="st-n"></i>대중화·유지</span><span><i class="st-r"></i>둔화</span><span class="hm-t3m">' + (byUp ? '글자가 클수록 최근 4주에 많이 오른 말' : '글자가 클수록 검색이 많은 말') + ' · 누르면 자세히</span></div>'
-      + (sel ? '<div class="hm-cd">' + kRow(sel.k) + '</div>' : '')
+      + (sel ? hmKbDetail(sel.k, kAll.slice().sort(function(a, b){ return (+b.vol || 0) - (+a.vol || 0) }).indexOf(sel.k) + 1, kAll.length, T.kn[sel.k.kind + '|' + sel.k.keyword], xBtn(sel.k.keyword)) : '')
       : '<div class="hm-sub" style="font-size:13px">' + (HM.t3k === 'auto' ? '뉴스에서 발굴돼 추적 중인 말이 아직 없습니다.' : '수집 전') + '</div>')
   } else {
     kBody = (kAll.slice(0, HM.t3kmore ? 40 : 8).map(kRow).join('') || '<div class="hm-sub" style="font-size:13px">' + (HM.t3k === 'auto' ? '뉴스에서 발굴돼 추적 중인 말이 아직 없습니다.' : '수집 전') + '</div>')
@@ -7689,9 +7790,10 @@ function hmDrawTrend3(){
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' + hmSeg(kTabs, HM.t3k, 'hmT3K') + (HM.t3cloud ? hmSeg([['vol','검색량 크기'],['up','상승폭 크기']], HM.t3size, 'hmT3Size') : '') + '<button type="button" class="hm-btn n sm" onclick="HM.t3cloud=!HM.t3cloud;hmDrawTrend()">' + (HM.t3cloud ? '목록으로 보기' : '워드 클라우드로 보기') + '</button></div></div>' + kBody + '</div>'
 
   el.innerHTML = '<div class="hm-trend"><div class="hm-sb"><div class="hm-t">외식 트렌드</div><div class="hm-sub">네이버 검색 · 최근 4주 기준' + (T.day ? ' · ' + pvMD(T.day) + ' 수집' : '') + ' · 검색량은 건수가 아니라 상대 지수</div></div>'
-    + noteCard + issueCard + kwCard + brandCard + indCard
+    + '<div class="hm-card" id="hm-radar"></div>' + noteCard + brandCard + kwCard + issueCard + indCard
     + (canX ? '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="hmKwOpen()">키워드 관리</button></div>' : '') + '</div>'
   hmCloudFill()
+  if(typeof hmDrawRadar === 'function') hmDrawRadar()   // 이달의 유망 브랜드: 트렌드 영역 맨 위 칸
 }
 function hmT3Size(v){ HM.t3size = v; hmDrawTrend() }
 // ── 워드 클라우드 자리 잡기 ──
@@ -8179,6 +8281,198 @@ function acExport(){
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = aoa[0].map(function(c){ return { wch: Math.max(12, String(c).length * 2 + 2) } })
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '거래처'); XLSX.writeFile(wb, '거래처_재계약_' + pvToday() + '.xlsx')
 }
+
+// ════════════════ 2.0 시작 설정 · 재배정 ════════════════
+// 함수 접두어 v2*, 설정 V2 = { start:'YYYY-MM-DD', priority:[업체명…] } — app_config('app_snapshot').v2 에 저장돼 전 사용자 공유
+//  - 시작일 전: 지금까지와 똑같이 동작
+//  - 시작일부터: TM 배정 순환을 시작일부터 다시 세고, "수행 완료"도 시작일 이후 기록만 봄 (이전 기록은 이력으로 그대로 남음)
+//  - priority(이달의 유망 브랜드)에 든 업체는 각 담당자의 배정 순서 맨 앞
+//  - 재배정 규칙(2026-12-23 결정): 가맹점 1,000개 이상 TM 제외 / 사업부는 지정돼 있으면 유지 / 중부는 기준(기본 5개) 미만 → 성장추진팀, 그 이상 → FC1~3팀 랜덤
+//    / 남부는 지정된 팀 유지 / 추가상담·보류로 진행 중인 건은 기존 담당 유지 / 본점 소재지: 서울·경기·인천·강원·제주 = 중부, 충청·전라 = 서부팀, 경상 = 동부팀
+var V2 = { start:'', priority:[], small:5 }
+const V2_MEGA = 1000, V2_PROMISING = 30
+// 성장추진팀 기준: 가맹점 수가 이 값 미만이면 성장추진팀 (기본 5 · 재배정 칸에서 바꿀 수 있음)
+function v2Small(){ const n = Math.round(+V2.small); return n >= 1 && n <= 999 ? n : 5 }
+function v2On(ds){ return !!(V2 && V2.start && (ds || pvToday()) >= V2.start) }
+// 배정 순환 시작 기준(그날 제외): 2.0 시작일 전날과 기존 기준 중 늦은 쪽
+function v2StartExcl(base){
+  const p = V2.start.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]); d.setDate(d.getDate() - 1)
+  const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+  return ds > base ? ds : base
+}
+function v2Prio(r){ if(!V2 || !V2.priority || !V2.priority.length) return 0; if(!V2._ps || V2._psN !== V2.priority.length){ V2._ps = {}; V2.priority.forEach(function(n, i){ V2._ps[n] = V2.priority.length - i }); V2._psN = V2.priority.length } return V2._ps[r.name] || 0 }
+function v2Norm(s){ return String(s || '').toLowerCase().replace(/\(주\)|주식회사|㈜/g, '').replace(/\([^)]*\)/g, '').replace(/[^0-9a-z가-힣]/g, '') }
+// 본점 소재지(시·도) → 사업부·남부 팀
+function v2Region(sido){
+  const s = String(sido || '').replace(/\s/g, '')
+  if(!s) return null
+  if(/^(서울|경기|인천|강원|제주)/.test(s)) return { div:'중부' }
+  if(/^(대전|세종|충청|충북|충남|광주|전라|전북|전남)/.test(s)) return { div:'남부', team:'west' }
+  if(/^(부산|대구|울산|경상|경북|경남)/.test(s)) return { div:'남부', team:'east' }
+  return null
+}
+function v2Teams(){
+  const out = { j:null, n:null, grow:null, fc:[], east:null, west:null }
+  ;(ORG.divisions || []).forEach(function(d){
+    if(/중부/.test(d.name)){ out.j = d; (d.teams || []).forEach(function(t){ if(/성장/.test(t.name)) out.grow = t; else if(/FC\s*\d/i.test(t.name)) out.fc.push(t) }) }
+    if(/남부/.test(d.name)){ out.n = d; (d.teams || []).forEach(function(t){ if(/동부/.test(t.name) || t.id === 'east') out.east = t; else if(/서부/.test(t.name) || t.id === 'west') out.west = t }) }
+  })
+  out.fc.sort(function(a, b){ return a.name < b.name ? -1 : 1 })
+  return out
+}
+// 이달의 유망 브랜드: 레이더 최근 90일 매장 순증 상위 30곳 (가맹점 1,000개 이상·공정위 삭제 브랜드 제외) → 업체 DB 이름으로 대응
+function v2Promising(){
+  if(!RD.loaded) return []
+  const byNorm = {}; CACHE.db.forEach(function(r){ const k = v2Norm(r.name); if(k && !byNorm[k]) byNorm[k] = r })
+  return RD.rows.filter(function(b){ return !b.ftc_deleted && (b.stores || 0) < V2_MEGA && (b.net90 || 0) > 0 })
+    .sort(function(a, b){ return b.net90 - a.net90 || (b.stores || 0) - (a.stores || 0) }).slice(0, V2_PROMISING)
+    .map(function(b){ const r = byNorm[v2Norm(b.name)]; return { brand:b.name, net90:b.net90, stores:b.stores || 0, row:r || null } })
+}
+// 재현 가능한 섞기 (미리 본 결과와 적용 결과가 같도록 씨앗 고정)
+function v2Rng(seed){ let s = seed >>> 0; return function(){ s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+function v2Shuffle(a, rnd){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t } return a }
+
+// 재배정안 계산 (DB는 건드리지 않음)
+function v2Plan(){
+  const T = v2Teams(), rnd = v2Rng(20270104), plan = { rows:[], stat:{ mega:0, excluded:0, keep:0, nodiv:0, noteam:0, nomember:0, assigned:0, total:CACHE.db.length }, team:{}, ma:{}, promising:v2Promising(), T:T, err:'' }
+  if(!T.j || !T.n || !T.grow || T.fc.length < 1 || !T.east || !T.west){ plan.err = '조직에서 중부(성장추진팀·FC팀)·남부(동부팀·서부팀)를 찾지 못했습니다. 인력관리의 팀 이름을 확인하세요.'; return plan }
+  const last = {}   // 담당자|업체 → 마지막 상담 결과
+  CACHE.logs.slice().sort(function(a, b){ return (a.log_date + (a.created_at || '')) < (b.log_date + (b.created_at || '')) ? -1 : 1 }).forEach(function(l){ last[l.ma_name + '|' + l.company] = l.consult_result })
+  const prio = {}; plan.promising.forEach(function(p, i){ if(p.row) prio[p.row.name] = V2_PROMISING - i })
+  const pool = {}   // 팀 id → 배정할 업체
+  const valid = {}; [T.grow, T.east, T.west].concat(T.fc).forEach(function(t){ valid[t.id] = t; pool[t.id] = [] })
+  const fcQueue = []
+  CACHE.db.forEach(function(r){
+    const was = { division:r.division || '', region:r.region || '', assign1:r.assign1 || '', is_target:r.is_target !== false }
+    const now = Object.assign({}, was), x = { r:r, was:was, now:now, tag:'' }
+    plan.rows.push(x)
+    const stores = r.branches || 0
+    if(stores >= V2_MEGA){ now.is_target = false; now.assign1 = ''; x.tag = 'mega'; plan.stat.mega++; return }
+    if(!was.is_target){ x.tag = 'excluded'; plan.stat.excluded++; return }
+    if(was.assign1 && (last[was.assign1 + '|' + r.name] === '추가상담' || last[was.assign1 + '|' + r.name] === '보류') && typeof isActiveMa === 'function' && isActiveMa(was.assign1)){ x.tag = 'keep'; plan.stat.keep++; return }
+    let div = /중부/.test(was.division) ? '중부' : /남부/.test(was.division) ? '남부' : ''
+    const geo = v2Region(r.hq_sido)
+    if(!div && geo){ div = geo.div; now.division = div }
+    if(!div){ now.assign1 = ''; x.tag = 'nodiv'; plan.stat.nodiv++; return }
+    if(div === '중부'){
+      if(stores < v2Small()){ now.region = T.grow.id; pool[T.grow.id].push(x) }
+      else fcQueue.push(x)
+    } else {
+      const tid = valid[was.region] && (was.region === T.east.id || was.region === T.west.id) ? was.region : (geo && geo.div === '남부' ? (geo.team === 'east' ? T.east.id : T.west.id) : '')
+      if(!tid){ now.assign1 = ''; x.tag = 'noteam'; plan.stat.noteam++; return }
+      now.region = tid; pool[tid].push(x)
+    }
+  })
+  // 묶음: 같은 상호(본사)의 영업표지는 한 팀·한 담당자에게
+  const groups = function(list){ const g = {}, out = []; list.forEach(function(x){ const k = (x.r.brand_name || '').trim() || ('#' + x.r.id); if(!g[k]){ g[k] = []; out.push(g[k]) } g[k].push(x) }); return out }
+  // 중부 10개 이상 → FC팀 랜덤(건수 균형)
+  const fcN = T.fc.map(function(){ return 0 })
+  v2Shuffle(groups(fcQueue), rnd).forEach(function(g){ let k = 0; for(let i = 1; i < fcN.length; i++) if(fcN[i] < fcN[k]) k = i; fcN[k] += g.length; g.forEach(function(x){ x.now.region = T.fc[k].id; pool[T.fc[k].id].push(x) }) })
+  // 팀 안에서 구성원 배정: 유망 브랜드 묶음 먼저, 나머지는 섞어서 건수가 적은 사람부터
+  Object.keys(pool).forEach(function(tid){
+    const mem = (teamMembers(tid) || []).filter(function(m){ return isActiveMa(m) }), cnt = mem.map(function(){ return 0 })
+    plan.team[tid] = { name:valid[tid].name, n:pool[tid].length, members:mem.length }
+    if(!mem.length){ pool[tid].forEach(function(x){ x.now.assign1 = ''; x.tag = 'nomember'; plan.stat.nomember++ }); return }
+    const gs = v2Shuffle(groups(pool[tid]), rnd), gp = function(g){ return Math.max.apply(null, g.map(function(x){ return prio[x.r.name] || 0 })) }
+    gs.sort(function(a, b){ return gp(b) - gp(a) })
+    gs.forEach(function(g){ let k = 0; for(let i = 1; i < cnt.length; i++) if(cnt[i] < cnt[k]) k = i; cnt[k] += g.length; g.forEach(function(x){ x.now.assign1 = mem[k]; x.tag = 'assigned'; plan.stat.assigned++ }) })
+    mem.forEach(function(m, i){ plan.ma[m] = { team:valid[tid].name, n:cnt[i] } })
+  })
+  plan.rows.forEach(function(x){ if(x.tag === 'keep' && x.was.assign1) (plan.ma[x.was.assign1] = plan.ma[x.was.assign1] || { team:teamName(maTeam(x.was.assign1) || ''), n:0 }).keep = ((plan.ma[x.was.assign1].keep) || 0) + 1 })
+  plan.changes = plan.rows.filter(function(x){ return x.was.division !== x.now.division || x.was.region !== x.now.region || x.was.assign1 !== x.now.assign1 || x.was.is_target !== x.now.is_target })
+  return plan
+}
+
+// ── 화면: 인력관리 탭 아래에 붙는 관리자 전용 칸 ──
+function v2Panel(){
+  const host = document.getElementById('tab-staff'); if(!host || !isAdmin()) return
+  let el = document.getElementById('v2-panel'); if(!el){ el = document.createElement('div'); el.id = 'v2-panel'; host.appendChild(el) }
+  const d = V2.start ? Math.round((new Date(V2.start + 'T00:00:00') - new Date(pvToday() + 'T00:00:00')) / 86400000) : null
+  el.innerHTML = '<div class="hm" style="margin-top:1rem"><div class="hm-card"><div class="hm-sb"><div><div class="hm-t">2.0 시작 설정</div><div class="hm-sub">시작일부터 TM 배정 순환과 수행 판정을 처음부터 다시 셉니다. 이전 기록은 지워지지 않고 이력으로 남습니다.</div></div>'
+    + '<span class="hm-tag ' + (V2.start ? (d > 0 ? 'y' : 'g') : 'n') + '">' + (V2.start ? (d > 0 ? '시작 ' + d + '일 전' : '2.0 진행 중') : '미설정') + '</span></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="hm-lbl" for="v2-start" style="margin:0">2.0 시작일</label><input class="hm-in" type="date" id="v2-start" style="width:180px" value="' + hmE(V2.start || '') + '">'
+    + '<button type="button" class="hm-btn sm" onclick="v2SaveStart()">저장</button>' + (V2.start ? '<button type="button" class="hm-btn o sm" onclick="v2SaveStart(true)">설정 해제</button>' : '')
+    + '<span class="hm-sub">우선 배정(유망 브랜드) ' + ((V2.priority || []).length) + '곳 지정됨</span></div></div>'
+    + '<div class="hm-card"><div class="hm-sb"><div><div class="hm-t">2.0 재배정</div><div class="hm-sub">규칙: 가맹점 ' + V2_MEGA.toLocaleString() + '개 이상 TM 제외 · 사업부는 지정돼 있으면 유지 · 중부 ' + v2Small() + '개 미만 → 성장추진팀, 그 이상 → FC팀 랜덤 · 남부는 지정된 팀 유지 · 추가상담·보류 진행 건은 기존 담당 유지 · 유망 브랜드 우선</div></div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0"><label class="hm-lbl" for="v2-small" style="margin:0">성장추진팀 기준: 가맹점</label><input class="hm-in" type="number" id="v2-small" min="1" max="999" step="1" inputmode="numeric" style="width:84px" value="' + v2Small() + '"><span class="hm-sub">개 미만</span><button type="button" class="hm-btn sm" onclick="v2Preview()">미리 보기</button></div></div><div id="v2-out"><div class="hm-sub" style="font-size:13px">미리 보기를 누르면 바뀔 내용을 계산해 보여 줍니다. 이 단계에서는 아무것도 바뀌지 않습니다.</div></div></div></div>'
+}
+async function v2SaveStart(clear){
+  if(!isAdmin()) return
+  const v = clear ? '' : hmVal('v2-start')
+  if(!clear && !/^\d{4}-\d{2}-\d{2}$/.test(v)){ alert('2.0 시작일을 고르세요.'); return }
+  if(!clear && typeof isWorkday === 'function' && !isWorkday(v) && !confirm(v + ' 은(는) 영업일이 아닙니다(주말·공휴일). 그대로 저장할까요?\n실제 첫 배정은 그다음 영업일부터입니다.')) return
+  if(!confirm(clear ? '2.0 시작 설정을 해제할까요?\n배정 순환과 수행 판정이 예전 기준으로 돌아갑니다.' : '2.0 시작일을 ' + v + ' 로 저장할까요?\n그날부터 모든 구성원의 TM 배정 순환과 수행 판정이 처음부터 다시 시작됩니다.')) return
+  V2.start = v
+  await pushConfigSnapshot()
+  v2Panel(); if(typeof hmHome === 'function') hmHome()
+  alert(clear ? '해제했습니다.' : '저장했습니다: ' + v)
+}
+async function v2Preview(){
+  const out = document.getElementById('v2-out'); if(!out) return
+  const sv = Math.round(+hmVal('v2-small'))
+  if(!(sv >= 1 && sv <= 999)){ alert('성장추진팀 기준은 1~999 사이 숫자로 넣어 주세요.'); return }
+  V2.small = sv
+  out.innerHTML = '<div class="hm-sub" style="font-size:13px">계산 중…</div>'
+  if(!RD.loaded){ try{ await rdLoad() }catch(e){} }
+  const p = V2._plan = v2Plan(), s = p.stat
+  if(p.err){ out.innerHTML = '<div class="hm-warn r"><b>계산할 수 없음</b>' + hmE(p.err) + '</div>'; return }
+  const tr = function(t){ const x = p.team[t.id] || { n:0, members:0 }; return '<tr><td>' + hmE(t.name) + '</td><td class="num">' + x.n.toLocaleString() + '</td><td class="num">' + x.members + '</td><td class="num">' + (x.members ? Math.round(x.n / x.members).toLocaleString() : '–') + '</td></tr>' }
+  const teams = [p.T.grow].concat(p.T.fc, [p.T.west, p.T.east])
+  const pm = p.promising, pmIn = pm.filter(function(x){ return x.row })
+  const who = function(x){ const y = x.row && p.rows.filter(function(z){ return z.r === x.row })[0]; return !x.row ? '업체 DB에 없음' : y.tag === 'assigned' || y.tag === 'keep' ? (y.now.assign1 || '–') : ({ excluded:'TM 제외 상태', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', mega:'초대형 제외' })[y.tag] || '–' }
+  out.innerHTML = '<div class="hm-bf-tiles">'
+    + [['바뀌는 업체', p.changes.length, '전체 ' + s.total.toLocaleString() + '곳 중'], ['새로 배정', s.assigned, '구성원 ' + Object.keys(p.ma).length + '명'], ['기존 담당 유지', s.keep, '추가상담·보류 진행 건'], ['초대형 제외', s.mega, '가맹점 ' + V2_MEGA.toLocaleString() + '개 이상'], ['배정 못 함', s.nodiv + s.noteam + s.nomember, '사업부 미지정 ' + s.nodiv + ' · 팀 미지정 ' + s.noteam + ' · 구성원 없음 ' + s.nomember]]
+      .map(function(t){ return '<div class="hm-bf-tile"><span class="hm-sub">' + t[0] + '</span><span class="v">' + t[1].toLocaleString() + '<small style="font-size:12px;font-weight:600;color:var(--hm)"> 곳</small></span><span class="hm-t3m">' + t[2] + '</span></div>' }).join('') + '</div>'
+    + '<div class="hm-sub">성장추진팀 기준: 가맹점 ' + v2Small() + '개 미만</div>'
+    + '<div class="ac-wrap"><table class="ac-tbl" style="min-width:420px"><thead><tr><th>팀</th><th class="num">배정 업체</th><th class="num">구성원</th><th class="num">1인당</th></tr></thead><tbody>' + teams.map(tr).join('') + '</tbody></table></div>'
+    + '<div><span class="hm-lbl">우선 배정될 유망 브랜드 (최근 90일 매장 순증 상위 ' + V2_PROMISING + '곳 중 업체 DB에 있는 ' + pmIn.length + '곳)</span><div class="ac-logs" style="max-height:170px">' + pm.map(function(x, i){ return '<div class="hm-bf-item"><span class="hm-t3m">' + (i + 1) + '</span><span style="min-width:0;flex:1">' + hmE(x.brand) + ' <span class="hm-sub">+' + x.net90 + '곳 · 현재 ' + x.stores.toLocaleString() + '곳</span></span><span class="hm-t3m">' + hmE(who(x)) + '</span></div>' }).join('') + '</div></div>'
+    + (s.nodiv + s.noteam ? '<div class="hm-warn y"><b>본점 소재지 확인이 필요한 업체 ' + (s.nodiv + s.noteam) + '곳</b>사업부나 남부 팀이 지정되지 않아 배정에서 빠집니다. 목록을 내려받아 확인한 뒤 DB관리에서 사업부·팀을 지정하면 다음 미리 보기부터 포함됩니다.</div>' : '')
+    + '<div class="hm-sb"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="v2Export(\'all\')">배정안 전체 내려받기</button>' + (s.nodiv + s.noteam ? '<button type="button" class="hm-btn n sm" onclick="v2Export(\'todo\')">확인 필요 목록 내려받기</button>' : '') + '</div>'
+    + '<button type="button" class="hm-btn" id="v2-apply" onclick="v2Apply()">이대로 적용 (' + p.changes.length.toLocaleString() + '곳 변경)</button></div>'
+    + '<div class="hm-sub">적용하면 현재 배정 상태를 엑셀로 먼저 내려받은 뒤 업체 DB의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다. TM 기록은 바뀌지 않습니다.</div>'
+}
+function v2Sheet(rows, withNow){
+  const tn = function(id){ return id ? (teamName(id) || id) : '' }
+  return [['id', '영업표지', '상호', '가맹점수', '현재 사업부', '현재 팀', '현재 1차 담당', '현재 TM 대상'].concat(withNow ? ['새 사업부', '새 팀', '새 1차 담당', '새 TM 대상', '구분'] : ['구분'])].concat(rows.map(function(x){
+    const tag = ({ mega:'초대형 제외', excluded:'TM 제외 유지', keep:'기존 담당 유지', nodiv:'사업부 미지정', noteam:'팀 미지정', nomember:'팀에 구성원 없음', assigned:'새로 배정' })[x.tag] || ''
+    return [x.r.id, x.r.name, x.r.brand_name || '', x.r.branches || 0, x.was.division, tn(x.was.region), x.was.assign1, x.was.is_target ? 'Y' : 'N'].concat(withNow ? [x.now.division, tn(x.now.region), x.now.assign1, x.now.is_target ? 'Y' : 'N', tag] : [tag])
+  }))
+}
+function v2Export(kind){
+  const p = V2._plan; if(!p) return
+  const rows = kind === 'todo' ? p.rows.filter(function(x){ return x.tag === 'nodiv' || x.tag === 'noteam' }) : p.rows
+  const ws = XLSX.utils.aoa_to_sheet(v2Sheet(rows, kind !== 'todo')), wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, kind === 'todo' ? '확인 필요' : '배정안'); XLSX.writeFile(wb, (kind === 'todo' ? '2.0_본점소재지_확인필요_' : '2.0_재배정안_') + pvToday() + '.xlsx')
+}
+async function v2Apply(){
+  const p = V2._plan; if(!p || p.err || !isAdmin()) return
+  if(!p.changes.length){ alert('바뀔 내용이 없습니다.'); return }
+  if(!confirm('업체 ' + p.changes.length.toLocaleString() + '곳의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다.\n\n· 새로 배정 ' + p.stat.assigned.toLocaleString() + '곳 · 초대형 제외 ' + p.stat.mega + '곳 · 기존 담당 유지 ' + p.stat.keep + '곳\n· 적용 전에 현재 상태를 엑셀로 내려받습니다(되돌릴 때 필요).\n\n적용할까요?')) return
+  const btn = document.getElementById('v2-apply'); if(btn){ btn.disabled = true; btn.textContent = '적용 중…' }
+  try{ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(v2Sheet(p.rows, true)), '적용 전후'); XLSX.writeFile(wb, '2.0_재배정_적용전백업_' + pvToday() + '.xlsx') }
+  catch(e){ if(!confirm('백업 파일을 만들지 못했습니다 (' + (e.message || e) + ').\n백업 없이 계속할까요?')){ if(btn){ btn.disabled = false; btn.textContent = '이대로 적용' } return } }
+  // 같은 변경끼리 묶어서 반영
+  const by = {}
+  p.changes.forEach(function(x){ const patch = { division: x.now.division || null, region: x.now.region || null, assign1: x.now.assign1 || null, is_target: x.now.is_target }; const k = JSON.stringify(patch); (by[k] = by[k] || { patch:patch, ids:[] }).ids.push(x.r.id) })
+  let done = 0, fail = ''
+  for(const k of Object.keys(by)){
+    for(let i = 0; i < by[k].ids.length && !fail; i += 200){
+      const ids = by[k].ids.slice(i, i + 200)
+      const res = await sb.from('company_db').update(by[k].patch).in('id', ids)
+      if(res.error) fail = String(res.error.message || res.error); else { done += ids.length; if(btn) btn.textContent = '적용 중… ' + done.toLocaleString() + ' / ' + p.changes.length.toLocaleString() }
+    }
+    if(fail) break
+  }
+  if(fail){ alert('적용 중 오류가 나서 멈췄습니다 (' + done.toLocaleString() + '곳까지 반영): ' + fail + '\n화면을 새로고침한 뒤 미리 보기를 다시 눌러 남은 것을 이어서 적용하세요.'); if(btn){ btn.disabled = false; btn.textContent = '이대로 적용' } return }
+  p.changes.forEach(function(x){ x.r.division = x.now.division || null; x.r.region = x.now.region || null; x.r.assign1 = x.now.assign1 || null; x.r.is_target = x.now.is_target })
+  V2.priority = p.promising.filter(function(x){ return x.row }).map(function(x){ return x.row.name }); V2._ps = null
+  await pushConfigSnapshot()
+  V2._plan = null
+  alert('재배정을 적용했습니다: ' + done.toLocaleString() + '곳 변경, 우선 배정 ' + V2.priority.length + '곳 지정.')
+  if(typeof reRenderActive === 'function') reRenderActive(); v2Panel()
+}
+// 인력관리 탭을 그릴 때 2.0 칸을 덧붙임
+if(typeof renderStaff === 'function'){ const _v2RenderStaff = renderStaff; renderStaff = function(){ const r = _v2RenderStaff.apply(this, arguments); try{ v2Panel() }catch(e){ console.warn('2.0 설정 칸 표시 실패', e) } return r } }
 
 function setupRealtime(){
   sb.channel('tm-realtime')
