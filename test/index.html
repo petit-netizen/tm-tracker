@@ -9443,6 +9443,45 @@ function rdLegend(){
   return '<span class="rd-lg"><b>색 보는 법</b> 감소 ' + sw('rd-n5', '−30%↓') + sw('rd-n3', '−5%') + sw('rd-n1', '−1%') + sw('', '0') + sw('rd-p1', '+1%') + sw('rd-p3', '+5%') + sw('rd-p5', '+30%↑') + ' 증가 · 순증(곳)은 3 · 10 · 30 · 100곳 단위로 진해짐</span>'
 }
 
+// ── 레이더 검색: 검색어가 있으면 매장 수 · 상태 · 업종 · 거래처 DB 조건과 관계없이 전체 브랜드에서 찾음 ──
+//  (기본 조건 '30곳 이상' 때문에 매장이 적은 브랜드가 검색해도 안 나오던 문제)
+const RD_Q_NOTE = ' · 검색 중에는 매장 수 · 상태 등 다른 조건과 관계없이 전체 브랜드에서 찾습니다'
+;(function(){
+  const _f = rdFiltered
+  rdFiltered = function(){
+    const q = String(RD.q || '').trim().toLowerCase()
+    if(!q) return _f.apply(this, arguments)
+    return RD.rows.filter(function(r){ return (r.name + ' ' + (r.hq || '')).toLowerCase().indexOf(q) >= 0 })
+  }
+  const _d = rdDraw
+  rdDraw = function(){
+    const r = _d.apply(this, arguments), c = document.getElementById('rd-cnt')
+    if(c && String(RD.q || '').trim()){
+      c.textContent += RD_Q_NOTE
+      if(/^0개/.test(c.textContent)) c.textContent += ' · 레이더에는 인허가 상호와 일치하는 영업 매장이 1곳 이상 확인된 브랜드만 있습니다'
+    }
+    return r
+  }
+})()
+
+// ── 레이더: 업체 DB에는 있는데 레이더 수집 결과에 없는 브랜드도 '매장 0곳 · 미확인'으로 보여 줌 ──
+//  (인허가 자료에서 상호가 일치하는 매장을 찾지 못한 브랜드. 수집기가 전체 공정위 목록을 올리기 전까지의 보완)
+;(function(){
+  const _l = rdLink
+  rdLink = function(){
+    RD.rows = RD.rows.filter(function(r){ return !r._nofr })
+    const out = _l.apply(this, arguments), linked = new Set()
+    RD.rows.forEach(function(b){ if(b.tmrow) linked.add(b.tmrow.id) })
+    ;(CACHE.db || []).forEach(function(r){
+      if(linked.has(r.id) || !r.name) return
+      RD.rows.push({ brand_no: 'db-' + r.id, name: r.name, hq: r.brand_name || '', industry: r.industry || '', first_reg: '', status: '미확인', trend: '', kind: '', stores: 0,
+        open14: 0, close14: 0, open30: 0, close30: 0, open90: 0, close90: 0, open365: 0, close365: 0, net30: 0, net90: 0, net365: 0, rate30: null, rate90: null, rate365: null,
+        ftc_deleted: '', tmrow: r, tmlabel: r.is_target === false ? '제외' : (r.assign1 || '미배정'), _nofr: true })
+    })
+    return out
+  }
+})()
+
 function setupRealtime(){
   sb.channel('tm-realtime')
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'tm_logs'},payload=>{
