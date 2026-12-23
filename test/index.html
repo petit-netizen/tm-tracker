@@ -618,6 +618,15 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .rs-tbl tr.rs-team td{background:var(--hs,#F2F5F4)}
 .rs-tbl tr.rs-acc td:first-child{padding-left:22px}
 .rs-tbl tr.rs-acc.sel td:first-child{box-shadow:inset 3px 0 0 var(--hpf,#005B45)}
+/* 레이더: 증가율은 참고(회색) · 업체 DB 가맹점수 차이 · 상태/추세 기준 */
+.rd-rt{color:var(--t2);font-variant-numeric:tabular-nums}
+.rd-gs.rd-gs-w{background:#FFF1D6;color:#8A5200}
+.rd-rule{margin-top:8px}
+.rd-rule summary{cursor:pointer;font-weight:700;color:var(--t1);display:inline-block;padding:4px 10px;border:1px solid var(--b2);border-radius:6px;background:var(--bg1)}
+.rd-rule-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px 24px;margin-top:10px;padding:12px 14px;border:1px solid var(--b2);border-radius:8px;background:var(--bg1)}
+.rd-rule-t{font-weight:700;color:var(--t1);margin-bottom:6px}
+.rd-rule-i{display:flex;gap:10px;align-items:baseline;padding:3px 0;line-height:1.5}
+.rd-rule-n{flex:0 0 64px}
 </style>
 </head>
 <body>
@@ -9536,7 +9545,7 @@ rdNum = function(k, v){
 }
 function rdLegend(){
   const sw = function(c, t){ return '<span class="rd-h ' + c + '">' + t + '</span>' }
-  return '<span class="rd-lg"><b>색 보는 법</b> 감소 ' + sw('rd-n5', '−30%↓') + sw('rd-n3', '−5%') + sw('rd-n1', '−1%') + sw('', '0') + sw('rd-p1', '+1%') + sw('rd-p3', '+5%') + sw('rd-p5', '+30%↑') + ' 증가 · 순증(곳)은 3 · 10 · 30 · 100곳 단위로 진해짐</span>'
+  return '<span class="rd-lg"><b>색 보는 법</b> 감소 ' + sw('rd-n5', '−100↓') + sw('rd-n3', '−10') + sw('rd-n1', '−1') + sw('', '0') + sw('rd-p1', '+1') + sw('rd-p3', '+10') + sw('rd-p5', '+100↑') + ' 증가 · 순증 매장 수 기준(3 · 10 · 30 · 100곳 단위로 진해짐) · 증가율은 참고용이라 색 없이 회색으로 표시</span>'
 }
 
 // ── 레이더 검색: 검색어가 있으면 매장 수 · 상태 · 업종 · 거래처 DB 조건과 관계없이 전체 브랜드에서 찾음 ──
@@ -9581,6 +9590,34 @@ const RD_Q_NOTE = ' · 검색 중에는 매장 수 · 상태 등 다른 조건�
 // ── 레이더: 목록의 현재 매장 옆에 '추정 포함' 매장 수 병기 + 상세 창에 지도 바로가기 ──
 //  현재 매장 = 인허가 상호가 영업표지와 명확히 일치한 매장(확정). 추정 포함 = 상호가 비슷해 확정하지 못한 매장까지 더한 수.
 //  두 글자 브랜드처럼 조심스럽게 대조되는 경우 확정이 실제보다 적게 잡힘 → 둘을 같이 보여 주고, 지도는 눈으로 확인하도록 링크만 제공(지도 자료는 저장하지 않음)
+// 업체 DB 가맹점수와 레이더 매장 수가 크게 다른 브랜드(상호 변경 · 줄임말 의심)
+function rdDbGap(o){ const br = o.tmrow && !o._nofr ? +o.tmrow.branches || 0 : 0, s = +o.stores || 0; return br >= 30 && s < br * 0.5 ? br : 0 }
+// 상태 · 추세 판정 기준 (수집기 store_monitor.py 의 기준과 같게 유지)
+const RD_RULE = {
+  status: {
+    '급성장': '최근 1년 순증 10곳 이상이고 1년 증가율 30% 이상 (1년 전 매장이 5곳 미만이면 순증만으로 판정)',
+    '성장': '최근 1년 순증 3곳 이상이고 1년 증가율 5% 이상 (1년 전 매장이 5곳 미만이면 순증만으로 판정)',
+    '정체': '성장 기준에도 쇠퇴 기준에도 해당하지 않음',
+    '쇠퇴': '최근 1년 순감 3곳 이상이고 1년 증가율 −5% 이하',
+    '급감': '최근 1년 순감 10곳 이상이고 1년 증가율 −20% 이하',
+    '소규모': '현재 매장이 5곳 미만이고 최근 1년 순증 · 순감이 10곳 미만',
+    '일반상호': '전국에 흔한 상호라 체인 매장으로 세지 않는 브랜드',
+    '미확인': '업체 DB에는 있지만 인허가 자료에서 상호가 일치하는 매장을 찾지 못한 브랜드'
+  },
+  trend: {
+    '개선': '최근 90일 순증을 1년으로 환산(×4)한 값이 최근 1년 순증보다 뚜렷이 많음 (차이가 4곳과 1년 순증의 30% 중 큰 값 이상)',
+    '유지': '최근 90일 흐름이 최근 1년과 비슷함',
+    '악화': '최근 90일 순증을 1년으로 환산(×4)한 값이 최근 1년 순증보다 뚜렷이 적음 (차이가 4곳과 1년 순증의 30% 중 큰 값 이상)'
+  }
+}
+function rdRuleBox(){
+  const li = function(kind, names){ return names.map(function(n){ return '<div class="rd-rule-i"><span class="rd-rule-n">' + (kind === 'status' ? rdTag(n, RD_TAG[n] || RD_TAG['정체']) : '<b>' + n + '</b>') + '</span><span>' + escHtml(RD_RULE[kind][n]) + '</span></div>' }).join('') }
+  return '<details class="rd-rule"><summary>상태 · 추세 기준 보기</summary><div class="rd-rule-g">'
+    + '<div><div class="rd-rule-t">상태 — 최근 1년의 순증과 증가율 (확정 매장 기준, 위에서부터 차례로 판정)</div>' + li('status', ['급성장', '성장', '급감', '쇠퇴', '정체', '소규모', '일반상호', '미확인']) + '</div>'
+    + '<div><div class="rd-rule-t">추세 — 최근 90일의 흐름을 최근 1년과 비교</div>' + li('trend', ['개선', '유지', '악화'])
+    + '<div class="rd-rule-t" style="margin-top:10px">읽는 법</div><div class="rd-rule-i"><span>순증 = 출점 − 폐점. 30일 · 90일 · 1년 순증 매장 수를 먼저 보고, 증가율은 매장이 많은 브랜드끼리 견줄 때 참고. 증가율은 기간 시작 매장이 5곳 미만이면 비움.</span></div></div>'
+    + '</div></details>'
+}
 function rdGuess(o){ const s = +o.stores || 0, g = +o.stores_guess || 0; return g > s ? g : 0 }
 function rdMapQ(name){ return String(name || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() || String(name || '') }
 function rdMapLinks(name){
@@ -9591,13 +9628,15 @@ function rdMapLinks(name){
 ;(function(){
   const _c = rdCell
   rdCell = function(o, k){
+    if(k === 'status' || k === 'trend'){ const t = RD_RULE[k][o[k]]; return t ? '<span title="' + escHtml(t) + '">' + _c.apply(this, arguments) + '</span>' : _c.apply(this, arguments) }
     if(k !== 'stores') return _c.apply(this, arguments)
-    const g = rdGuess(o), s = (+o.stores || 0).toLocaleString()
-    return g ? s + ' <span class="rd-gs" title="상호가 비슷해 확정하지 못한 매장까지 더하면 ' + g.toLocaleString() + '곳">추정 ' + g.toLocaleString() + '</span>' : s
+    const g = rdGuess(o), s = (+o.stores || 0).toLocaleString(), d = rdDbGap(o)
+    return s + (g ? ' <span class="rd-gs" title="상호가 비슷해 확정하지 못한 매장까지 더하면 ' + g.toLocaleString() + '곳">추정 ' + g.toLocaleString() + '</span>' : '')
+      + (d ? ' <span class="rd-gs rd-gs-w" title="업체 DB의 가맹점수는 ' + d.toLocaleString() + '곳인데 인허가 상호로 확인된 매장은 절반 미만. 상호가 바뀌었거나 줄임말로 신고됐을 수 있음">업체 DB ' + d.toLocaleString() + '</span>' : '')
   }
   const _lg = rdLegend
   rdLegend = function(){
-    return _lg.apply(this, arguments) + '<br><span class="rd-gs-note"><b>추정 n</b> = 상호가 비슷해 확정하지 못한 매장까지 더한 수 (현재 매장보다 많을 때만 표시). 차이가 크면 행을 눌러 지도에서 확인.</span>'
+    return _lg.apply(this, arguments) + '<br><span class="rd-gs-note"><b>추정 n</b> = 상호가 비슷해 확정하지 못한 매장까지 더한 수 (현재 매장보다 많을 때만 표시). <b>업체 DB n</b> = 업체 DB 가맹점수가 30곳 이상인데 확인된 매장이 그 절반 미만일 때 표시. 차이가 크면 행을 눌러 지도에서 확인.</span>' + rdRuleBox()
   }
   const _o = rdOpen
   rdOpen = async function(no){
@@ -9612,6 +9651,29 @@ function rdMapLinks(name){
       + '현재 매장은 인허가 상호 기준이라 실제와 다를 수 있음</span>'
     const sr = box.querySelector('.sr')
     if(sr) sr.insertAdjacentElement('afterend', d); else box.appendChild(d)
+    return out
+  }
+})()
+
+// ── 레이더: 순증 매장 수 중심으로 보기 (증가율은 참고) ──
+;(function(){
+  // 열 순서: 30일 · 90일 · 1년 순증을 앞에 모으고, 증가율은 뒤쪽 '참고' 묶음으로
+  const order = ['name', 'status', 'trend', 'stores', 'net30', 'net90', 'net365', 'open365', 'close365', 'tmlabel', 'rate30', 'rate90', 'rate365'], by = {}
+  RD_COLS.forEach(function(c){ by[c[0]] = c })
+  const next = order.filter(function(k){ return by[k] }).map(function(k){ return by[k] }).concat(RD_COLS.filter(function(c){ return order.indexOf(c[0]) < 0 }))
+  RD_COLS.length = 0; next.forEach(function(c){ if(/^rate/.test(c[0]) && c[1].indexOf('참고') < 0) c[1] = '참고 · ' + c[1]; RD_COLS.push(c) })
+  // 증가율 숫자는 색 없이 회색으로
+  const _n = rdNum
+  rdNum = function(k, v){
+    if(!/^rate/.test(k)) return _n.apply(this, arguments)
+    return v == null || v === '' ? '' : '<span class="rd-rt">' + (v > 0 ? '+' : '') + v.toLocaleString() + '</span>'
+  }
+  // 정렬 고르기: 순증 먼저, 증가율은 참고로 뒤에
+  const _s = rdShell
+  rdShell = function(){
+    const out = _s.apply(this, arguments), sel = document.getElementById('rd-sk')
+    if(sel) sel.innerHTML = [['net30', '30일 순증순'], ['net90', '90일 순증순'], ['net365', '1년 순증순'], ['stores', '현재 매장순'], ['rate30', '(참고) 30일 증가율순'], ['rate90', '(참고) 90일 증가율순'], ['rate365', '(참고) 1년 증가율순']]
+      .map(function(o){ return '<option value="' + o[0] + '"' + (RD.sk === o[0] ? ' selected' : '') + '>' + o[1] + '</option>' }).join('')
     return out
   }
 })()
