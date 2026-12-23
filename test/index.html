@@ -7,6 +7,8 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CJFW 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -306,8 +308,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--bi)}
 .hm-nl{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.5}
 
 /* ── 워드 클라우드 ── */
-.hm-cloud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;padding:14px 6px;line-height:1.15}
-.hm-cw{border:0;background:transparent;font-family:var(--font);font-weight:800;cursor:pointer;padding:3px 6px;border-radius:8px;letter-spacing:-.02em}
+.hm-cloud{position:relative;min-height:120px;overflow:hidden}
+.hm-cw{position:absolute;display:flex;align-items:center;justify-content:center;border:0;background:transparent;font-family:var(--font);font-weight:800;cursor:pointer;padding:0;border-radius:6px;white-space:nowrap;line-height:1}
 .hm-cw:hover,.hm-cw.on{background:var(--hs)}
 .hm-cw.on{outline:2px solid var(--hbd)}
 .hm-cw.st-g{color:var(--hgf)}.hm-cw.st-b{color:var(--hb)}.hm-cw.st-y{color:var(--hyf)}.hm-cw.st-r{color:var(--hrf);opacity:.75}.hm-cw.st-n{color:var(--hm)}
@@ -331,6 +333,102 @@ input:focus,select:focus,textarea:focus{border-color:var(--bi)}
 .hm-bf-item:first-of-type{border-top:0}
 .hm-bf-chip{border:1px solid var(--hbd);background:var(--hc);color:var(--ht);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer}
 .hm-bf-chip.on{background:var(--hk);color:var(--hkf);border-color:var(--hk)}
+
+/* ── 관리자 화면 작은 달력 ── */
+.hm-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.hm-cal-h{font-size:11px;font-weight:700;color:var(--hm);text-align:center;padding:2px 0}
+.hm-cal-c{min-height:44px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;line-height:1.1}
+.hm-cal-c .d{font-size:10px;opacity:.75}
+.hm-cal-c .v{font-size:13px;font-weight:800}
+.hm-cal-c.e{background:transparent}
+.hm-cal-c.off{background:transparent;color:var(--hm);opacity:.45}
+.hm-cal-c.fut{background:var(--hs);color:var(--hm)}
+.hm-cal-c.today{outline:2px solid var(--hk);outline-offset:1px}
+/* ── 기존 화면(TM 상세 현황)은 보이지 않게 (요소는 유지) ── */
+#hm-legacy{display:none !important}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   톤앤매너 ② 단정한 기업 + CJ프레시웨이 초록 (2026-12-23 확정)
+   색은 cjfreshway.com 화면에서 읽은 값: 짙은 초록 #005B45 · 초록 #008F69 · 민트 #86CAB6 · 바탕 #F6F8F8 · 포인트 #FF684D
+   구조는 건드리지 않고 색·모서리·상단 메뉴 모양만 바꿈. 이 블록을 지우면 이전 모습으로 돌아감
+   ══════════════════════════════════════════════════════════════════════════ */
+:root{
+  --tn-deep:#005B45;--tn-green:#008F69;--tn-act:#00805E;--tn-mint:#86CAB6;--tn-line:#DDE4E1;--tn-tint:#E2F2EC;
+  --bg3:#F6F8F8;--bg2:#F1F4F3;--bgi:#E2F2EC;--ti:#00694F;--bi:#008F69;--r1:6px;--r2:8px;
+  --font:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Segoe UI','Apple SD Gothic Neo',sans-serif
+}
+@media(prefers-color-scheme:dark){:root{--tn-line:#2C3834;--tn-tint:#0E3A2E;--bg3:#111715;--bg2:#222B28;--bg1:#19201E;--bgi:#0E3A2E;--ti:#86CAB6;--bi:#2FA884}}
+
+/* ── 상단 2단 띠: ① 짙은 초록 띠(이름·사용자) ② 흰 메뉴 줄(선택한 메뉴에 초록 밑줄) ── */
+.wrap{padding-top:0}
+.ph{margin:0;padding:14px 0;border-image:conic-gradient(var(--tn-deep) 0 0) fill 0/0/0 100vw}
+.ph .pt{color:#FFFFFF;font-size:19px;font-weight:700;letter-spacing:.01em}
+.ph .ps{color:#CFE6DE}
+.ph .user-info-bar > span:first-child{color:#FFFFFF !important}
+.ph .user-info-bar{background:rgba(255,255,255,.14);color:#CFE6DE;border-radius:6px}
+.ph .badge-role,.ph .badge-role.admin,.ph .badge-role.ma{background:#FFFFFF;color:#005B45;font-weight:700;border-radius:4px}
+.ph #kakao-logout,.ph .lock-btn{color:#FFFFFF !important;border:1px solid rgba(255,255,255,.55) !important;background:transparent !important;border-radius:6px !important}
+.ph #kakao-logout:hover,.ph .lock-btn:hover{background:rgba(255,255,255,.14) !important}
+.ph .sync-status{border:0;border-radius:4px}
+.wrap > .card{background:transparent;border:0;border-radius:0;padding:0}
+.tabs{gap:0;margin:0 0 20px;padding:0;border-image:linear-gradient(var(--bg1) calc(100% - 1px),var(--tn-line) 0) fill 0/0/0 100vw}
+.tb{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:14px 14px 11px;font-size:14px;font-weight:600;color:var(--t2)}
+.tb:hover{background:transparent;color:var(--t1)}
+.tb.active{background:transparent;color:var(--ti);border-bottom-color:var(--tn-green);font-weight:700}
+.tb:focus-visible{outline:2px solid var(--tn-green);outline-offset:-2px}
+#team-subbar{background:var(--bg1);border:1px solid var(--tn-line) !important;border-radius:8px;padding:10px 14px !important;margin:-8px 0 12px !important}
+/* 홈을 뺀 나머지 탭은 흰 판 위에 올림 */
+.wrap > .card > .sec.active{background:var(--bg1);border:1px solid var(--tn-line);border-radius:8px;padding:1.25rem 1.5rem}
+.wrap > .card > #tab-all.sec.active,.wrap > .card > #tab-acct.sec.active{background:transparent;border:0;border-radius:0;padding:0}
+
+/* ── 첫 화면·거래처 화면(.hm) 색과 모서리 ── */
+.hm{--hg:#F6F8F8;--hc:#FFFFFF;--ht:#17211E;--hm:#55615D;--hl:#E3E9E6;--hs:#EEF3F1;--hbd:#CFD8D4;--hb:#00805E;
+  --hpt:#DDF1EA;--hpf:#005B45;--hi:#2B6CD4;--hk:#005B45;--hkf:#FFFFFF;
+  background:transparent;padding:0;border-radius:0}
+@media(prefers-color-scheme:dark){.hm{--hg:#111715;--hc:#19201E;--ht:#EEF4F1;--hm:#A9B8B2;--hl:#2C3834;--hs:#222B28;--hbd:#3A4944;--hb:#12936E;
+  --hpt:#0E3A2E;--hpf:#A6DCCB;--hi:#7FB0FF;--hk:#86CAB6;--hkf:#0B1F19}}
+@media(max-width:640px){.hm{padding:0;border-radius:0}}
+.hm-h{font-size:22px}
+.hm-card{border-radius:8px;box-shadow:none;border:1px solid var(--hl);padding:18px}
+.hm-card.sel{box-shadow:0 0 0 2px var(--hb)}
+.hm-tag,.hm-chip{border-radius:4px}
+.hm-btn,.hm-btn.sm,.hm-res,.hm-tab,.hm-sel,.hm-seg{border-radius:6px}
+.hm-seg button{border-radius:4px}
+.hm-in{border-width:1px !important;border-radius:6px !important}
+.hm-pill{border-width:1px;border-radius:6px}
+.hm-pill.on{border-color:var(--hb);background:var(--hpt);color:var(--hpf)}
+.hm-btn.b{background:var(--hpt);color:var(--hpf)}
+.hm-btn.o{border-width:1px}
+.hm-btn.g,.hm-dot.on{background:var(--tn-deep)}
+.hm-info,.hm-warn,.hm-ap,.hm-bf-tile,.hm-cd{border-radius:6px}
+.hm-ap{border-width:1px}
+.hm a.hm-lk{color:var(--hpf)}
+.hm-trend{background:var(--tn-deep);border-radius:8px}
+.hm-trend > .hm-sb > .hm-sub{color:#CFE6DE}
+.hm-trend .hm-card{border-radius:6px;border:0}
+.hm-brief{border:1px solid var(--hl);border-top:4px solid var(--hb)}
+.hm-bf-chip{border-radius:4px}
+.hm-cal-c{border-radius:4px}
+.hm-cw.st-b{color:var(--hi)}.hm-cl i.st-b{background:var(--hi)}
+
+/* ── 거래처 · 재계약 화면 ── */
+.hm-big small{font-size:13px;font-weight:600;color:var(--hm);margin-left:3px}
+button.hm-card.ac-tile{text-align:left;font-family:var(--font);color:var(--ht);cursor:pointer;gap:6px}
+button.hm-card.ac-tile:hover{border-color:var(--hbd)}
+.ac-wrap{overflow-x:auto;margin:0 -4px}
+.ac-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.ac-tbl th{text-align:left;font-size:12px;font-weight:700;color:var(--hm);padding:8px 10px;border-bottom:1px solid var(--hbd);white-space:nowrap;background:var(--hs)}
+.ac-tbl td{padding:10px;border-bottom:1px solid var(--hl);vertical-align:top}
+.ac-tbl tr:last-child td{border-bottom:0}
+.ac-tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ac-tbl td b{font-size:14px}
+.ac-sub{font-size:12px;color:var(--hm);margin-top:2px}
+.ac-act{max-width:240px}
+.ac-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 12px}
+.ac-f{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ac-f .hm-lbl{margin-bottom:3px}
+.ac-sec{margin:4px 0 -6px;padding-bottom:6px;border-bottom:1px solid var(--hl);color:var(--hpf);font-size:13px}
+.ac-logs{max-height:150px;overflow-y:auto;border:1px solid var(--hl);border-radius:6px;padding:2px 10px}
 </style>
 </head>
 <body>
@@ -373,12 +471,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--bi)}
   </div>
   <div class="card">
     <div class="tabs" id="tab-bar">
-      <button class="tb active" id="tbtn-all" data-tab="all" onclick="showTab('all')">전체</button>
+      <button class="tb active" id="tbtn-all" data-tab="all" onclick="showTab('all')">홈</button>
       <button class="tb" id="tbtn-cum" data-tab="cum" onclick="showTab('cum')">누적 현황</button>
       <button class="tb" id="tbtn-tmlog" data-tab="tmlog" onclick="showTab('tmlog')">TM 내역</button>
       <button class="tb" id="tbtn-staff" data-tab="staff" onclick="showTab('staff')">인력관리</button>
       <button class="tb" id="tbtn-db" data-tab="db" onclick="showTab('db')">DB관리</button>
       <button class="tb" id="tbtn-partner" data-tab="partner" onclick="showTab('partner')" style="display:none">협력사 방문</button>
+      <button class="tb" id="tbtn-acct" data-tab="acct" onclick="showTab('acct')" style="display:none">거래처·재계약</button>
       <button class="tb" id="tbtn-radar" data-tab="radar" onclick="showTab('radar')" style="display:none">프랜차이즈 레이더</button>
       <button class="tb" id="tbtn-admin" data-tab="admin" onclick="showTab('admin')" style="display:none">권한·승인</button>
     </div>
@@ -388,6 +487,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--bi)}
     <div id="tab-staff" class="sec" data-tab="staff"></div>
     <div id="tab-db" class="sec" data-tab="db"></div>
     <div id="tab-partner" class="sec" data-tab="partner"></div>
+    <div id="tab-acct" class="sec" data-tab="acct"></div>
     <div id="tab-radar" class="sec" data-tab="radar"></div>
     <div id="tab-admin" class="sec" data-tab="admin"></div>
   </div>
@@ -875,6 +975,8 @@ function applyTabVisibility(){
   if(radar) radar.style.display = hasPerm('db_view') ? '' : 'none'
   const pvb = document.getElementById('tbtn-partner')   // 협력사 방문: 로그인한 승인 사용자 전체
   if(pvb) pvb.style.display = isLoggedIn() ? '' : 'none'
+  const acb = document.getElementById('tbtn-acct')   // 거래처·재계약: 로그인한 승인 사용자 전체 (구성원은 본인 거래처만 보임)
+  if(acb) acb.style.display = isLoggedIn() ? '' : 'none'
   const adm = document.getElementById('tbtn-admin')
   if(adm) adm.style.display = isAdmin() ? '' : 'none'
 }
@@ -1580,6 +1682,7 @@ function reRenderActive(){
   if(t==='admin') return renderAdminTab()
   if(t==='radar') return renderRadar()
   if(t==='partner') return renderPartner()
+  if(t==='acct') return renderAcct()
   renderTeam(t)  // 동적 팀 탭
 }
 
@@ -1632,13 +1735,17 @@ function showTab(t){
     alert('협력사 방문은 로그인 후 사용할 수 있습니다.')
     _activateTab('all'); renderAll(); return
   }
+  if(t==='acct' && !isLoggedIn()){
+    alert('거래처·재계약은 로그인 후 사용할 수 있습니다.')
+    _activateTab('all'); renderAll(); return
+  }
   if(t==='db' && !isLeader()){
     alert('DB관리는 리더 이상 권한이 필요합니다.')
     _activateTab('all'); renderAll(); return
   }
   _activateTab(t)
   const _sb = document.getElementById('team-subbar')
-  const _named = (t==='all'||t==='cum'||t==='tmlog'||t==='staff'||t==='db'||t==='admin'||t==='radar'||t==='partner')
+  const _named = (t==='all'||t==='cum'||t==='tmlog'||t==='staff'||t==='db'||t==='admin'||t==='radar'||t==='partner'||t==='acct')
   if(_sb) _sb.style.display = _named ? 'none' : _sb.style.display
   if(t==='all') renderAll()
   else if(t==='cum') renderCum()
@@ -1648,6 +1755,7 @@ function showTab(t){
   else if(t==='admin') renderAdminTab()
   else if(t==='radar') renderRadar()
   else if(t==='partner') renderPartner()
+  else if(t==='acct') renderAcct()
   else { renderTeamSubbar(t); renderTeam(t) }   // 동적 팀 탭 (팀별 허브)
 }
 
@@ -6993,6 +7101,29 @@ function hmDrawRadar(){
 // ══════════ 관리자 화면 ══════════
 function hmPeriod(v){ HM.period = v; hmDrawMgr() }
 function hmTeam(v){ HM.team = v; hmDrawMgr() }
+// 관리자 화면 오른쪽 칸: TM 수행률 추이 ↔ 작은 달력(날짜별 수행 인원 / 대상 인원) 전환
+function hmMgrMode(v){ HM.mgrSide = v; hmDrawMgr() }
+function hmCalMove(n){ HM.calYM = hmPrevYM(HM.calYM || pvYM(), -n); hmDrawMgr() }
+function hmMgrSide(c, scope, tsub, n, pts, per, plot, today){
+  const mode = HM.mgrSide === 'cal' ? 'cal' : 'line'
+  const seg = hmSeg([['line','추이'],['cal','달력']], mode, 'hmMgrMode')
+  if(mode === 'line') return '<div class="hm-card" style="flex:1.4 1 420px"><div class="hm-sb" style="align-items:flex-start"><div><div class="hm-t">TM 수행률 추이</div><div class="hm-sub">' + tsub + '</div></div>'
+    + '<div style="display:flex;gap:12px;align-items:flex-start">' + (n ? '<div style="text-align:right"><div class="hm-big">' + pts[n - 1] + '%</div><div class="hm-sub">' + (per === 'day' ? '오늘, 현재 기준' : per === 'week' ? '이번 주, 진행 중' : '이번 달, 진행 중') + '</div></div>' : '') + seg + '</div></div>' + plot + '</div>'
+  const ym = HM.calYM || pvYM(), y = +ym.slice(0, 4), m = +ym.slice(5), last = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7
+  const work = {}; workdaysOfMonth(ym).forEach(function(d){ work[d] = 1 })
+  let cells = ''
+  for(let i = 0; i < lead; i++) cells += '<div class="hm-cal-c e"></div>'
+  for(let d = 1; d <= last; d++){
+    const ds = ym + '-' + (d < 10 ? '0' : '') + d
+    if(!work[ds]){ cells += '<div class="hm-cal-c off"><span class="d">' + d + '</span></div>'; continue }
+    if(ds > today){ cells += '<div class="hm-cal-c fut"><span class="d">' + d + '</span><span class="v">–</span></div>'; continue }
+    const r = hmSum(c, scope, [ds]), p = r.t ? r.d / r.t : 0
+    cells += '<div class="hm-cal-c' + (ds === today ? ' today' : '') + '" title="' + pvMD(ds) + ' · 수행 ' + r.d + '명 / 대상 ' + r.t + '명" style="background:' + (r.t ? 'color-mix(in srgb, var(--hb) ' + Math.round(8 + p * 72) + '%, var(--hc))' : 'var(--hs)') + ';color:' + (p >= 0.6 ? '#FFFFFF' : 'var(--ht)') + '"><span class="d">' + d + '</span><span class="v">' + (r.t ? r.d + '/' + r.t : '–') + '</span></div>'
+  }
+  return '<div class="hm-card" style="flex:1.4 1 420px"><div class="hm-sb" style="align-items:flex-start"><div><div class="hm-t">TM 수행 달력</div><div class="hm-sub">날짜별 수행 인원 / 대상 인원 · 진할수록 수행률이 높음</div></div>' + seg + '</div>'
+    + '<div style="display:flex;align-items:center;justify-content:center;gap:10px"><button type="button" class="hm-btn n sm" aria-label="이전 달" onclick="hmCalMove(-1)">‹</button><b style="font-size:15px;min-width:92px;text-align:center">' + y + '년 ' + m + '월</b><button type="button" class="hm-btn n sm" aria-label="다음 달" onclick="hmCalMove(1)"' + (ym >= pvYM() ? ' disabled' : '') + '>›</button></div>'
+    + '<div class="hm-cal" role="grid" aria-label="' + y + '년 ' + m + '월 TM 수행 달력">' + ['월','화','수','목','금','토','일'].map(function(w){ return '<div class="hm-cal-h">' + w + '</div>' }).join('') + cells + '</div></div>'
+}
 function hmDrawMgr(){
   const el = document.getElementById('hm-mgr'); if(!el) return
   const c = hmCtx(), today = pvToday(), ym = pvYM(), all = pvScopeMembers(), per = HM.period
@@ -7044,8 +7175,7 @@ function hmDrawMgr(){
     + '<div style="display:flex;margin-top:8px">' + labs.map(function(t){ return '<span class="hm-sub" style="flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap">' + t + '</span>' }).join('') + '</div></div></div>'
     : '<div class="hm-sub" style="font-size:13px">집계할 기간이 없습니다.</div>'
   h += '<div class="hm-row"><div class="hm-card" style="flex:1 1 360px"><div class="hm-sb"><div class="hm-t">' + (teamIds.length > 1 ? '팀별' : '구성원별') + ' TM 수행도</div><div class="hm-sub">' + pname + '</div></div>' + bars + '</div>'
-    + '<div class="hm-card" style="flex:1.4 1 420px"><div class="hm-sb" style="align-items:flex-start"><div><div class="hm-t">TM 수행률 추이</div><div class="hm-sub">' + tsub + '</div></div>'
-    + (n ? '<div style="text-align:right"><div class="hm-big">' + pts[n - 1] + '%</div><div class="hm-sub">' + (per === 'day' ? '오늘, 현재 기준' : per === 'week' ? '이번 주, 진행 중' : '이번 달, 진행 중') + '</div></div>' : '') + '</div>' + plot + '</div></div>'
+    + hmMgrSide(c, scope, tsub, n, pts, per, plot, today) + '</div>'
 
   // 3) 구성원별 칸 + 확인할 사람
   const tone = function(r, ds){ return !r.t ? ['#C9D1E0','#1B2333'] : r.d ? ['var(--hb)','#FFFFFF'] : ds === today ? ['#F59F00','#1B2333'] : ['#FF6B4A','#1B2333'] }
@@ -7257,7 +7387,7 @@ async function hmTaskDel(id){
 //   새 자료가 아직 없으면 hmDrawTrend 가 예전 화면(순위 3칸)을 그대로 그림
 // ============================================================================
 HM.t3 = { ok:false, bs:[], ks:[], inds:[], note:null, kn:{}, day:'' }
-HM.t3v = 'up'; HM.t3ind = 'my'; HM.t3new = true; HM.t3more = false; HM.t3k = 'all'; HM.t3kmore = false; HM.t3cloud = true; HM.t3sel = ''
+HM.t3v = 'up'; HM.t3ind = 'my'; HM.t3new = true; HM.t3more = false; HM.t3k = 'all'; HM.t3kmore = false; HM.t3cloud = true; HM.t3sel = ''; HM.t3size = 'vol'
 const HM_T3_VIEWS = [['up','급상승'],['streak','연속 상승'],['score','상승 지수']]
 const HM_T3_VSUB = { up:'최근 4주 검색이 직전 4주보다 많이 늘어난 순 (검색 규모 상위 25% 브랜드만)', streak:'4주 단위로 3번 이상 연속 상승 · 1년 전보다도 많은 브랜드, 검색 규모 순', score:'전월 대비 · 전년 대비 · 연속 상승을 합산한 지수 순 (검색 규모 상위 40% 브랜드만)' }
 const HM_T3_STAGE = { '확산':'g', '태동':'b', '계절':'y', '둔화':'r', '대중화':'n', '유지':'n' }
@@ -7437,21 +7567,18 @@ function hmDrawTrend3(){
   }
   let kBody
   if(HM.t3cloud){
+    // 크기 기준: 검색량(기본) 또는 상승폭. 검색량은 기준어 대비 상대 지수라 낱말끼리 견줄 수 있음
+    const byUp = HM.t3size === 'up'
+    const mxV = Math.max.apply(null, kAll.map(function(k){ return +k.vol || 0 }).concat([0.000001]))
     const mxM = Math.log(1 + Math.max.apply(null, kAll.map(function(k){ return Math.max(k.mom || 0, 0) }).concat([1])))
-    const vs = kAll.map(function(k){ return +k.vol || 0 }).sort(function(a, b){ return a - b })
     const words = kAll.map(function(k){
-      const vr = vs.length > 1 ? vs.indexOf(+k.vol || 0) / (vs.length - 1) : 0.5
-      return { k:k, w: 0.7 * Math.log(1 + Math.max(k.mom || 0, 0)) / mxM + 0.3 * vr }
-    }).sort(function(a, b){ return b.w - a.w }).slice(0, 40)
-    const hash = function(s){ let h = 7; for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h }
-    words.sort(function(a, b){ return hash(a.k.keyword) - hash(b.k.keyword) })
+      return { k:k, w: byUp ? Math.log(1 + Math.max(k.mom || 0, 0)) / mxM : Math.pow(Math.max(+k.vol || 0, 0) / mxV, 0.7) }
+    }).sort(function(a, b){ return b.w - a.w || (a.k.keyword < b.k.keyword ? -1 : 1) }).slice(0, 36)
     HM._t3w = words.map(function(x){ return x.k.kind + '|' + x.k.keyword })
+    HM._t3words = words
     const sel = HM.t3sel && words.filter(function(x){ return x.k.kind + '|' + x.k.keyword === HM.t3sel })[0]
-    kBody = (words.length ? '<div class="hm-cloud" role="list" aria-label="메뉴·소재 워드 클라우드">' + words.map(function(x, i){
-        const on = sel && sel === x
-        return '<button type="button" role="listitem" class="hm-cw st-' + (HM_T3_STAGE[x.k.stage] || 'n') + (on ? ' on' : '') + '" style="font-size:' + Math.round(13 + x.w * 23) + 'px" title="' + hmE((x.k.stage || '') + ' · 전월 대비 ' + (x.k.mom >= 0 ? '+' : '') + Math.round(x.k.mom || 0) + '%') + '" onclick="hmT3Word(' + i + ')">' + hmE(x.k.keyword) + '</button>'
-      }).join('') + '</div>'
-      + '<div class="hm-cl"><span><i class="st-g"></i>확산</span><span><i class="st-b"></i>태동</span><span><i class="st-y"></i>계절</span><span><i class="st-n"></i>대중화·유지</span><span><i class="st-r"></i>둔화</span><span class="hm-t3m">글자가 클수록 최근 4주에 많이 오른 말 · 누르면 자세히</span></div>'
+    kBody = (words.length ? '<div class="hm-cloud" id="hm-cloud" role="list" aria-label="메뉴·소재 워드 클라우드"></div>'
+      + '<div class="hm-cl"><span><i class="st-g"></i>확산</span><span><i class="st-b"></i>태동</span><span><i class="st-y"></i>계절</span><span><i class="st-n"></i>대중화·유지</span><span><i class="st-r"></i>둔화</span><span class="hm-t3m">' + (byUp ? '글자가 클수록 최근 4주에 많이 오른 말' : '글자가 클수록 검색이 많은 말') + ' · 누르면 자세히</span></div>'
       + (sel ? '<div class="hm-cd">' + kRow(sel.k) + '</div>' : '')
       : '<div class="hm-sub" style="font-size:13px">' + (HM.t3k === 'auto' ? '뉴스에서 발굴돼 추적 중인 말이 아직 없습니다.' : '수집 전') + '</div>')
   } else {
@@ -7459,12 +7586,58 @@ function hmDrawTrend3(){
       + (kAll.length > 8 ? '<div style="text-align:right"><button type="button" class="hm-btn n sm" onclick="HM.t3kmore=!HM.t3kmore;hmDrawTrend()">' + (HM.t3kmore ? '줄여 보기' : '더보기 (전체 ' + kAll.length + '개)') + '</button></div>' : '')
   }
   const kwCard = '<div class="hm-card"><div class="hm-sb" style="align-items:flex-start"><div><span class="hm-tag r" style="font-size:13px;padding:5px 12px">메뉴 · 소재 흐름</span><div class="hm-sub" style="margin-top:6px">' + (HM.t3cloud ? '요즘 검색이 움직이는 메뉴·소재 · 색은 지금 위치' : '지금 위치: 확산 → 태동 → 계절 → 대중화 → 둔화 순 · 칸은 최근 6개 구간(4주 단위) 검색량 · 숫자는 전월 대비') + '</div></div>'
-    + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' + hmSeg(kTabs, HM.t3k, 'hmT3K') + '<button type="button" class="hm-btn n sm" onclick="HM.t3cloud=!HM.t3cloud;hmDrawTrend()">' + (HM.t3cloud ? '목록으로 보기' : '워드 클라우드로 보기') + '</button></div></div>' + kBody + '</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' + hmSeg(kTabs, HM.t3k, 'hmT3K') + (HM.t3cloud ? hmSeg([['vol','검색량 크기'],['up','상승폭 크기']], HM.t3size, 'hmT3Size') : '') + '<button type="button" class="hm-btn n sm" onclick="HM.t3cloud=!HM.t3cloud;hmDrawTrend()">' + (HM.t3cloud ? '목록으로 보기' : '워드 클라우드로 보기') + '</button></div></div>' + kBody + '</div>'
 
   el.innerHTML = '<div class="hm-trend"><div class="hm-sb"><div class="hm-t">외식 트렌드</div><div class="hm-sub">네이버 검색 · 최근 4주 기준' + (T.day ? ' · ' + pvMD(T.day) + ' 수집' : '') + ' · 검색량은 건수가 아니라 상대 지수</div></div>'
     + noteCard + issueCard + kwCard + brandCard + indCard
     + (canX ? '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="hmKwOpen()">키워드 관리</button></div>' : '') + '</div>'
+  hmCloudFill()
 }
+function hmT3Size(v){ HM.t3size = v; hmDrawTrend() }
+// ── 워드 클라우드 자리 잡기 ──
+// 가장 큰 말을 정가운데 두고, 나머지는 큰 순서대로 가운데에서 바깥으로 나선을 돌며 빈자리에 놓음 (가로로 넓은 타원)
+function hmCloudPlace(items, W, maxH){
+  const cv = hmCloudPlace.cv || (hmCloudPlace.cv = document.createElement('canvas')), g = cv.getContext('2d')
+  const ff = getComputedStyle(document.body).fontFamily, half = W / 2, put = [], pos = []
+  items.forEach(function(it){
+    g.font = '800 ' + it.fs + 'px ' + ff
+    const w = Math.min(W, Math.ceil(g.measureText(it.t).width * 1.05) + 14), h = Math.ceil(it.fs * 1.18) + 6
+    let ok = null
+    for(let i = 0; i < 2600 && !ok; i++){
+      const a = i * 0.21, r = 1.1 * a
+      const x = r * Math.cos(a) * 2.2 - w / 2, y = r * Math.sin(a) - h / 2
+      if(x < -half || x + w > half || y < -maxH / 2 || y + h > maxH / 2) continue
+      if(put.every(function(p){ return x + w + 6 <= p.x || p.x + p.w + 6 <= x || y + h + 2 <= p.y || p.y + p.h + 2 <= y })) ok = { x:x, y:y, w:w, h:h }
+    }
+    if(ok) put.push(ok)
+    pos.push(ok)
+  })
+  let top = 0, bot = 0
+  put.forEach(function(p){ top = Math.min(top, p.y); bot = Math.max(bot, p.y + p.h) })
+  return { pos:pos, top:top, h:Math.ceil(bot - top) }
+}
+function hmCloudFill(){
+  const box = document.getElementById('hm-cloud'), words = HM._t3words || []
+  if(!box || !words.length) return
+  const W = Math.max(240, box.clientWidth), big = W >= 760 ? 58 : W >= 520 ? 46 : 34, small = 12
+  const list = words.slice(0, W >= 520 ? 36 : 22)
+  const items = list.map(function(x){ return { t:x.k.keyword, fs:Math.round(small + (big - small) * Math.max(0, Math.min(1, x.w))) } })
+  const lay = hmCloudPlace(items, W, W >= 520 ? 320 : 300)
+  HM._t3cw = W
+  box.style.height = (lay.h + 16) + 'px'
+  box.innerHTML = list.map(function(x, i){
+    const p = lay.pos[i]; if(!p) return ''
+    const k = x.k, on = HM.t3sel === k.kind + '|' + k.keyword
+    return '<button type="button" role="listitem" class="hm-cw st-' + (HM_T3_STAGE[k.stage] || 'n') + (on ? ' on' : '') + '" style="left:' + Math.round(W / 2 + p.x) + 'px;top:' + Math.round(p.y - lay.top + 8) + 'px;width:' + p.w + 'px;height:' + p.h + 'px;font-size:' + items[i].fs + 'px" title="' + hmE((k.stage || '') + ' · ' + (HM.t3size === 'up' ? '상승폭 ' : '검색량 ') + (i + 1) + '위 · 전월 대비 ' + (k.mom >= 0 ? '+' : '') + Math.round(k.mom || 0) + '%') + '" onclick="hmT3Word(' + i + ')">' + hmE(k.keyword) + '</button>'
+  }).join('')
+}
+// 창 너비가 바뀌면 다시 자리 잡음 (높이만 바뀌는 경우 = 휴대폰 자판이 올라올 때는 건드리지 않음)
+window.addEventListener('resize', function(){
+  clearTimeout(hmCloudFill.tm)
+  hmCloudFill.tm = setTimeout(function(){ const box = document.getElementById('hm-cloud'); if(box && Math.abs(box.clientWidth - (HM._t3cw || 0)) > 8) hmCloudFill() }, 200)
+})
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if(document.getElementById('hm-cloud')) hmCloudFill() })
+
 // 이달의 메시지 입력 (리더 이상)
 function hmNoteOpen(){
   if(!isLeader()) return
@@ -7593,6 +7766,305 @@ function hmDrawBrief(){
   if(!bf && HM.bfOk !== false && HM._bfPoll < 15 && !HM._bfTimer){
     HM._bfTimer = setTimeout(function(){ HM._bfTimer = 0; HM._bfPoll++; if(!document.getElementById('hm-brief')) return; sb.from('tm_brief').select('*').in('name', list.slice(0, 5).map(function(x){ return x.name })).then(function(res){ if(!res.error){ (res.data || []).forEach(function(r){ HM.bf[r.name] = r }) } hmDrawBrief() }) }, 60000)
   }
+}
+
+// ════════════════ 거래처 · 재계약 (client_accounts) ════════════════
+// 함수 접두어 ac*, 상태 객체 AC. 스키마: account_schema.sql
+//  - 당사와 거래 중인 고객사를 담당 MA별로 등록하고, 계약 만료일과 재계약 진행을 기록
+//  - 구성원: 본인 거래처만 열람·등록·수정 / 리더 이상: 범위 내 구성원 거래처 열람·수정·담당 변경·삭제 (DB 규칙도 같은 기준)
+//  - 재계약 상태 '재계약 완료' = 완료했지만 새 계약 기간을 아직 안 넣은 상태. 새 만료일을 넣어 저장하면 '미착수'로 돌아가고 최근 재계약일이 남음
+//  ⚠ 입력 중인 칸을 다시 그리지 말 것 (한글 입력이 끊김) — 검색은 목록(#ac-list)만 다시 그림
+const AC = { rows:[], loaded:false, loading:false, err:'', at:0, q:'', f:'all', ma:'', _x:[] }
+const AC_DEAL = ['거래 중','신규 예정','거래 중단']
+const AC_RENEW = ['미착수','협의 중','조건 조율','재계약 완료','이탈 위험','해지']
+const AC_RTONE = { '미착수':'n', '협의 중':'b', '조건 조율':'y', '재계약 완료':'g', '이탈 위험':'r', '해지':'k' }
+const AC_COLS = ['고객사명','담당MA','업종','매장수','거래상태','거래시작일','계약시작일','계약만료일','자동연장(Y/N)','재계약상태','재계약 조건·쟁점','경쟁사 동향','다음 할 일','다음 할 일 예정일','주요 공급 품목','월평균매출(백만원)','고객사 담당자','직함','연락처','메모']
+
+function acNorm(s){ return String(s || '').toLowerCase().replace(/\(주\)|주식회사|㈜/g, '').replace(/[^0-9a-z가-힣]/g, '') }
+function acDays(ds){ if(!ds) return null; return Math.round((new Date(ds + 'T00:00:00') - new Date(pvToday() + 'T00:00:00')) / 86400000) }
+function acActive(r){ return r.deal_status !== '거래 중단' && r.renew_status !== '해지' }
+// 줄 하나의 재계약 상황: over(만료 지남) / d90(90일 안) / fix(새 기간 입력 필요) / none
+function acDue(r){
+  if(!acActive(r)) return 'none'
+  if(r.renew_status === '재계약 완료') return 'fix'
+  const d = acDays(r.contract_end); if(d == null) return 'none'
+  if(d < 0) return r.auto_renew ? 'none' : 'over'
+  return d <= 90 ? 'd90' : 'none'
+}
+function acCanAll(){ return isLeader() }
+function acMine(){ return pvMe() }
+// 내가 볼 수 있는 구성원 범위 (구성원은 본인만)
+function acScope(){ return acCanAll() ? pvScopeMembers() : (acMine() ? [acMine()] : []) }
+function acRows(){
+  const sc = acScope(), all = acCanAll() && seesAllDivisions()
+  return AC.rows.filter(function(r){ return all || sc.indexOf(r.ma_name) >= 0 })
+}
+async function acLoad(force){
+  if(AC.loading) return
+  if(AC.loaded && !force && Date.now() - AC.at < 60000) return
+  AC.loading = true
+  try{ AC.rows = await pvFetch('client_accounts', 'id'); AC.loaded = true; AC.err = ''; AC.at = Date.now() }
+  catch(e){ AC.err = String(e && e.message || e); throw e }
+  finally{ AC.loading = false }
+}
+function acDTag(r){
+  const d = acDays(r.contract_end), due = acDue(r)
+  if(due === 'fix') return '<span class="hm-tag y">새 계약 기간 입력</span>'
+  if(d == null) return '<span class="hm-tag n">만료일 미입력</span>'
+  if(!acActive(r)) return '<span class="hm-tag n">–</span>'
+  if(d < 0) return r.auto_renew ? '<span class="hm-tag n">자동 연장</span>' : '<span class="hm-tag r">만료 ' + (-d) + '일 지남</span>'
+  return '<span class="hm-tag ' + (d <= 30 ? 'r' : d <= 90 ? 'y' : 'n') + '">D-' + d + '</span>'
+}
+
+function renderAcct(){
+  const el = document.getElementById('tab-acct'); if(!el) return
+  if(!isLoggedIn()){ el.innerHTML = ''; return }
+  if(!AC.loaded && !AC.loading && !AC.err) acLoad().then(renderAcct).catch(function(e){ console.warn('거래처 로드 실패', e); renderAcct() })
+  if(!AC.loaded){
+    el.innerHTML = '<div class="hm"><div class="hm-card"><div class="hm-t">거래처 · 재계약</div><div class="hm-sub" style="font-size:13px">' + (AC.err
+      ? '거래처 데이터를 불러오지 못했습니다. 거래처 표(client_accounts)가 아직 만들어지지 않았을 수 있습니다.<br><span style="word-break:break-all">' + hmE(AC.err) + '</span><div style="margin-top:10px"><button type="button" class="hm-btn n sm" onclick="AC.err=\'\';renderAcct()">다시 시도</button></div>'
+      : '불러오는 중…') + '</div></div></div>'
+    return
+  }
+  const rows = acRows(), n = function(k){ return rows.filter(function(r){ return acDue(r) === k }).length }
+  const talk = rows.filter(function(r){ return r.renew_status === '협의 중' || r.renew_status === '조건 조율' }).length
+  const risk = rows.filter(function(r){ return r.renew_status === '이탈 위험' }).length
+  const tile = function(k, name, v, sub, tone){
+    return '<button type="button" class="hm-card ac-tile' + (AC.f === k ? ' sel' : '') + '" aria-pressed="' + (AC.f === k) + '" onclick="acFilter(\'' + k + '\')"><span class="hm-sub">' + name + '</span><span class="hm-big">' + v + '<small>곳</small></span><span class="hm-tag ' + tone + '" style="align-self:flex-start">' + sub + '</span></button>'
+  }
+  const sc = acScope(), who = acCanAll() ? '범위 내 구성원 ' + sc.length + '명' : hmE(acMine())
+  let h = '<div class="hm"><div class="hm-top"><div><div class="hm-date">거래처 · 재계약 · ' + who + '</div><div class="hm-h">' + (acCanAll() ? '' : '내 ') + '거래처 ' + rows.length + '곳' + (n('d90') ? ' · 90일 안에 계약 만료 ' + n('d90') + '곳' : '') + '</div></div>'
+    + '<div class="hm-chips">' + (acCanAll() && rows.length ? '<button type="button" class="hm-btn n sm" onclick="acExport()">엑셀로 내려받기</button>' : '') + '<button type="button" class="hm-btn n sm" onclick="acXlsxOpen()">엑셀로 한꺼번에 등록</button><button type="button" class="hm-btn" onclick="acEdit()">거래처 등록</button></div></div>'
+  h += '<div class="hm-g4">' + tile('all', '전체 거래처', rows.length, '담당 기준', 'n') + tile('d90', '90일 안에 계약 만료', n('d90'), '재계약 준비', n('d90') ? 'y' : 'n')
+    + tile('talk', '재계약 협의 중', talk, '협의 중 · 조건 조율', talk ? 'b' : 'n') + tile('warn', '확인 필요', n('over') + risk + n('fix'), '만료 지남 ' + n('over') + ' · 이탈 위험 ' + risk + ' · 기간 입력 ' + n('fix'), (n('over') + risk) ? 'r' : n('fix') ? 'y' : 'n') + '</div>'
+  h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">거래처 목록</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    + (acCanAll() ? '<select class="hm-sel" aria-label="담당 MA" onchange="AC.ma=this.value;acList()"><option value="">담당 전체</option>' + sc.map(function(m){ return '<option value="' + hmE(m) + '"' + (AC.ma === m ? ' selected' : '') + '>' + hmE(m) + '</option>' }).join('') + '</select>' : '')
+    + '<input class="hm-in" id="ac-q" style="width:200px" placeholder="고객사명 검색" aria-label="고객사명 검색" value="' + hmE(AC.q) + '" oninput="AC.q=this.value;acList()"></div></div><div id="ac-list"></div></div></div>'
+  el.innerHTML = h
+  acList()
+}
+function acFilter(k){ AC.f = k; renderAcct() }
+function acList(){
+  const box = document.getElementById('ac-list'); if(!box) return
+  const q = acNorm(AC.q)
+  const rows = acRows().filter(function(r){
+    if(AC.ma && r.ma_name !== AC.ma) return false
+    if(q && acNorm(r.client_name).indexOf(q) < 0) return false
+    const due = acDue(r)
+    if(AC.f === 'd90') return due === 'd90'
+    if(AC.f === 'talk') return r.renew_status === '협의 중' || r.renew_status === '조건 조율'
+    if(AC.f === 'warn') return due === 'over' || due === 'fix' || r.renew_status === '이탈 위험'
+    return true
+  }).sort(function(a, b){
+    // 급한 순: 만료 지남 → 만료일 가까운 순 → (자동 연장으로 넘어간 곳 · 만료일 없는 곳 · 거래 중단)
+    const key = function(r){ const d = acActive(r) ? acDays(r.contract_end) : null; return d == null ? 99999 : (d < 0 && r.auto_renew) ? 90000 : d }
+    return key(a) - key(b) || (a.client_name < b.client_name ? -1 : 1)
+  })
+  AC._v = rows
+  if(!rows.length){
+    box.innerHTML = '<div class="hm-info">' + (acRows().length ? '조건에 맞는 거래처가 없습니다.' : '<b>등록된 거래처가 아직 없습니다.</b><br><span class="hm-sub">\'거래처 등록\'으로 한 곳씩 넣거나, \'엑셀로 한꺼번에 등록\'에서 양식을 내려받아 올리세요.</span>') + '</div>'
+    return
+  }
+  const lead = acCanAll()
+  box.innerHTML = '<div class="ac-wrap"><table class="ac-tbl"><thead><tr><th>고객사</th>' + (lead ? '<th>담당 MA</th>' : '') + '<th>계약 만료일</th><th>남은 기간</th><th>재계약 상태</th><th>다음 할 일</th><th class="num">월 매출(백만원)</th><th><span class="hm-sub">관리</span></th></tr></thead><tbody>'
+    + rows.map(function(r){
+      const rn = r.renewed_at && acDays(r.renewed_at) > -180
+      return '<tr><td><b>' + hmE(r.client_name) + '</b><div class="ac-sub">' + [r.industry, r.stores != null ? '매장 ' + Number(r.stores).toLocaleString() + '곳' : '', r.deal_status && r.deal_status !== '거래 중' ? r.deal_status : '', r.key_items].filter(Boolean).map(hmE).join(' · ') + '</div></td>'
+        + (lead ? '<td>' + hmE(r.ma_name) + '</td>' : '')
+        + '<td>' + (r.contract_end ? hmE(r.contract_end) : '–') + (r.auto_renew ? '<div class="ac-sub">자동 연장</div>' : '') + '</td><td>' + acDTag(r) + '</td>'
+        + '<td><span class="hm-tag ' + (AC_RTONE[r.renew_status] || 'n') + '">' + hmE(r.renew_status || '미착수') + '</span>' + (rn ? '<div class="ac-sub">최근 재계약 ' + pvMD(r.renewed_at) + '</div>' : '') + '</td>'
+        + '<td class="ac-act">' + (r.next_action ? (r.next_action_date ? '<b>' + pvMD(r.next_action_date) + '</b> ' : '') + hmE(r.next_action) : '<span class="hm-sub">–</span>') + '</td>'
+        + '<td class="num">' + (r.monthly_sales_mm != null ? Number(r.monthly_sales_mm).toLocaleString() : '–') + '</td>'
+        + '<td><button type="button" class="hm-btn b sm" onclick="acEdit(' + r.id + ')">열기</button></td></tr>'
+    }).join('') + '</tbody></table></div>'
+}
+
+// ── 등록·수정 창 ──
+function acEdit(id){
+  const r = id ? AC.rows.filter(function(x){ return x.id === id })[0] : null
+  if(id && !r) return
+  const v = function(k){ return r && r[k] != null ? hmE(r[k]) : '' }
+  const sc = acScope(), me = acMine()
+  const opt = function(list, cur){ return list.map(function(o){ return '<option' + (o === cur ? ' selected' : '') + '>' + hmE(o) + '</option>' }).join('') }
+  const f = function(label, inner, hint){ return '<label class="ac-f"><span class="hm-lbl">' + label + '</span>' + inner + (hint ? '<span class="hm-sub">' + hint + '</span>' : '') + '</label>' }
+  const inp = function(id2, k, type, ph){ return '<input class="hm-in" id="' + id2 + '" type="' + (type || 'text') + '" value="' + v(k) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + (type === 'number' ? ' min="0" step="any" inputmode="decimal"' : '') + '>' }
+  const maSel = acCanAll()
+    ? '<select class="hm-in" id="acf-ma">' + (r && sc.indexOf(r.ma_name) < 0 ? '<option selected>' + hmE(r.ma_name) + '</option>' : '') + '<option value="">선택</option>' + sc.map(function(m){ return '<option' + ((r ? r.ma_name : (pvIsMember(me) ? me : '')) === m ? ' selected' : '') + '>' + hmE(m) + '</option>' }).join('') + '</select>'
+    : '<input class="hm-in" id="acf-ma" value="' + hmE(r ? r.ma_name : me) + '" readonly>'
+  const logs = (r && Array.isArray(r.renew_logs) ? r.renew_logs : []).slice().reverse()
+  pvOverlay('<div class="hm" style="gap:14px"><div class="hm-sb"><div class="hm-t">' + (r ? '거래처 수정' : '거래처 등록') + '</div><span class="hm-sub">* 표시는 꼭 넣어야 하는 칸</span></div>'
+    + '<div class="hm-lbl ac-sec">거래처 정보</div><div class="ac-grid">' + f('고객사명 *', inp('acf-name', 'client_name', 'text', '예: ○○치킨')) + f('담당 MA *', maSel)
+    + f('업종', inp('acf-ind', 'industry')) + f('매장 수', inp('acf-stores', 'stores', 'number'))
+    + f('거래 상태', '<select class="hm-in" id="acf-deal">' + opt(AC_DEAL, r ? r.deal_status : '거래 중') + '</select>') + f('거래 시작일', inp('acf-ds', 'deal_start', 'date'))
+    + f('주요 공급 품목', inp('acf-items', 'key_items', 'text', '예: 소스류, 냉동 육가공')) + f('월 평균 매출 (백만원)', inp('acf-sales', 'monthly_sales_mm', 'number'))
+    + f('고객사 담당자', inp('acf-cn', 'contact_name')) + f('직함', inp('acf-ct', 'contact_title')) + f('연락처', inp('acf-cp', 'contact_phone', 'tel')) + '</div>'
+    + '<div class="hm-lbl ac-sec">계약 · 재계약</div><div class="ac-grid">' + f('계약 시작일', inp('acf-cs', 'contract_start', 'date')) + f('계약 만료일', inp('acf-ce', 'contract_end', 'date'))
+    + f('자동 연장 조항', '<select class="hm-in" id="acf-auto"><option value="">없음</option><option value="1"' + (r && r.auto_renew ? ' selected' : '') + '>있음</option></select>')
+    + f('재계약 상태', '<select class="hm-in" id="acf-rs">' + opt(AC_RENEW, r ? r.renew_status : '미착수') + '</select>', '재계약이 끝나면 \'재계약 완료\'로 두고 새 계약 만료일을 넣으세요')
+    + f('다음 할 일', inp('acf-na', 'next_action', 'text', '예: 단가 조정안 전달')) + f('예정일', inp('acf-nd', 'next_action_date', 'date')) + '</div>'
+    + f('재계약 조건 · 쟁점', '<textarea class="hm-in" id="acf-rn" rows="2">' + v('renew_note') + '</textarea>')
+    + f('경쟁사 동향', inp('acf-cmp', 'competitor', 'text', '예: A사가 수수료 인하 제안'))
+    + f('메모', '<textarea class="hm-in" id="acf-memo" rows="2">' + v('memo') + '</textarea>')
+    + f('재계약 진행 기록 추가', inp('acf-log', '', 'text', '오늘 진행한 내용을 한 줄로 (비워 두면 기록하지 않음)'))
+    + (logs.length ? '<div><span class="hm-lbl">지난 진행 기록</span><div class="ac-logs">' + logs.map(function(l){ return '<div class="hm-bf-item"><span class="hm-t3m">' + hmE(String(l.at || '').slice(0, 10)) + '</span><span class="hm-tag ' + (AC_RTONE[l.stage] || 'n') + '">' + hmE(l.stage || '') + '</span><span style="min-width:0">' + hmE(l.text || '') + ' <span class="hm-sub">' + hmE(l.by || '') + '</span></span></div>' }).join('') + '</div></div>' : '')
+    + '<div class="hm-sb">' + (r && acCanAll() ? '<button type="button" class="hm-btn o sm" onclick="acDel(' + r.id + ')">삭제</button>' : '<span></span>')
+    + '<div style="display:flex;gap:8px"><button type="button" class="hm-btn n" onclick="document.getElementById(\'pv-ov\').remove()">닫기</button><button type="button" class="hm-btn" id="acf-save" onclick="acSave(' + (r ? r.id : 0) + ')">저장</button></div></div></div>', true)
+}
+function acNum(s){ const t = String(s == null ? '' : s).replace(/[,\s]/g, ''); if(t === '') return null; const n = Number(t); return isFinite(n) && n >= 0 ? n : NaN }
+// 재계약 완료 + 새 만료일(90일보다 뒤)이면 새 계약 기간으로 넘어간 것으로 보고 상태를 되돌림
+function acRoll(rec, stamp){
+  if(rec.renew_status === '재계약 완료' && rec.contract_end && acDays(rec.contract_end) > 90){ rec.renew_status = '미착수'; if(stamp) rec.renewed_at = pvToday(); return true }
+  return false
+}
+async function acSave(id){
+  const old = id ? AC.rows.filter(function(x){ return x.id === id })[0] : null
+  const rec = {
+    client_name: hmVal('acf-name'), ma_name: hmVal('acf-ma'), industry: hmVal('acf-ind') || null, stores: acNum(hmVal('acf-stores')),
+    deal_status: hmVal('acf-deal') || '거래 중', deal_start: hmVal('acf-ds') || null, key_items: hmVal('acf-items') || null, monthly_sales_mm: acNum(hmVal('acf-sales')),
+    contact_name: hmVal('acf-cn') || null, contact_title: hmVal('acf-ct') || null, contact_phone: hmVal('acf-cp') || null,
+    contract_start: hmVal('acf-cs') || null, contract_end: hmVal('acf-ce') || null, auto_renew: hmVal('acf-auto') === '1', renew_status: hmVal('acf-rs') || '미착수',
+    next_action: hmVal('acf-na') || null, next_action_date: hmVal('acf-nd') || null, renew_note: hmVal('acf-rn') || null, competitor: hmVal('acf-cmp') || null, memo: hmVal('acf-memo') || null
+  }
+  const miss = []
+  if(!rec.client_name) miss.push('고객사명'); if(!rec.ma_name) miss.push('담당 MA')
+  if(miss.length){ alert('다음 칸을 넣어 주세요: ' + miss.join(', ')); return }
+  if(isNaN(rec.stores) || isNaN(rec.monthly_sales_mm)){ alert('매장 수와 월 평균 매출은 숫자로 넣어 주세요.'); return }
+  if(rec.stores != null) rec.stores = Math.round(rec.stores)
+  if(rec.contract_start && rec.contract_end && rec.contract_end < rec.contract_start){ alert('계약 만료일이 시작일보다 빠릅니다.'); return }
+  if(!acCanAll() && rec.ma_name !== acMine()){ alert('본인 거래처만 등록할 수 있습니다.'); return }
+  const dup = AC.rows.filter(function(x){ return x.id !== id && acNorm(x.client_name) === acNorm(rec.client_name) })[0]
+  if(dup){ alert('이미 등록된 거래처입니다: ' + dup.client_name + ' (담당 ' + dup.ma_name + ')'); return }
+  const stage = rec.renew_status, logText = hmVal('acf-log'), me = acMine()
+  const logs = old && Array.isArray(old.renew_logs) ? old.renew_logs.slice() : []
+  if(logText) logs.push({ at: new Date().toISOString(), by: me, stage: stage, text: logText })
+  if(stage === '재계약 완료' && !(rec.contract_end && acDays(rec.contract_end) > 90) && !confirm('재계약 완료로 저장하지만 새 계약 만료일이 아직 없습니다.\n(만료일이 그대로이거나 90일 안쪽입니다)\n\n그대로 저장하고 나중에 새 만료일을 넣을까요?')) return
+  if(acRoll(rec, true)) logs.push({ at: new Date().toISOString(), by: me, stage: '재계약 완료', text: '재계약 완료 · 새 계약 만료일 ' + rec.contract_end })
+  else if(old && old.renew_status !== stage && !logText) logs.push({ at: new Date().toISOString(), by: me, stage: stage, text: '상태 변경: ' + (old.renew_status || '미착수') + ' → ' + stage })
+  rec.renew_logs = logs
+  const btn = document.getElementById('acf-save'); if(btn){ btn.disabled = true; btn.textContent = '저장 중…' }
+  let res
+  if(old){ rec.updated_at = new Date().toISOString(); rec.updated_by = me; res = await sb.from('client_accounts').update(rec).eq('id', id).select() }
+  else { rec.created_by = me; res = await sb.from('client_accounts').insert(rec).select() }
+  if(res.error || !(res.data && res.data.length)){
+    const m = res.error ? String(res.error.message || res.error) : '저장 권한이 없습니다'
+    alert('저장 실패: ' + (/duplicate|unique/i.test(m) ? '이미 다른 담당자가 등록한 거래처입니다. 리더에게 담당 변경을 요청하세요.' : m))
+    if(btn){ btn.disabled = false; btn.textContent = '저장' }
+    return
+  }
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  await acLoad(true).catch(function(){}); renderAcct()
+}
+async function acDel(id){
+  const r = AC.rows.filter(function(x){ return x.id === id })[0]; if(!r || !acCanAll()) return
+  if(!confirm('거래처 "' + r.client_name + '" 을(를) 삭제할까요?\n재계약 진행 기록도 함께 지워지며 되돌릴 수 없습니다.')) return
+  const res = await sb.from('client_accounts').delete().eq('id', id)
+  if(res.error){ alert('삭제 실패: ' + (res.error.message || res.error)); return }
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  await acLoad(true).catch(function(){}); renderAcct()
+}
+
+// ── 엑셀 ──
+function acXlsxOpen(){
+  pvOverlay('<div class="mot">거래처 엑셀 등록</div><div class="mos">양식을 내려받아 채운 뒤 올리세요. 한 줄이 거래처 1곳입니다. 고객사명이 이미 등록돼 있으면 채운 칸만 새 값으로 바뀌고, 없으면 새로 등록됩니다.' + (acCanAll() ? '' : ' 담당MA는 본인 이름만 가능합니다.') + '</div>'
+    + '<div class="frow"><button class="btn s" onclick="acTpl()">양식 내려받기</button></div>'
+    + '<div class="frow"><input type="file" id="acx-file" accept=".xlsx,.xls,.csv" onchange="acParse(this)" style="width:100%"></div>'
+    + '<div id="acx-out" style="font-size:12px;color:var(--t2);line-height:1.7"></div>'
+    + '<div class="fa"><button class="btn" onclick="document.getElementById(\'pv-ov\').remove()">닫기</button><button class="btn p" id="acx-save" onclick="acXlsxSave()" disabled>등록</button></div>')
+  AC._x = []
+}
+function acTpl(){
+  const me = pvIsMember(acMine()) ? acMine() : '홍길동', y = +pvToday().slice(0, 4)
+  const ws = XLSX.utils.aoa_to_sheet([AC_COLS, ['(예시) ○○치킨', me, '치킨', 120, '거래 중', (y - 2) + '-04-01', (y) + '-04-01', (y + 1) + '-03-31', 'N', '협의 중', '단가 3% 인상 요청, 물류비 분담 협의', 'A사가 수수료 인하 제안', '단가 조정안 전달', pvToday(), '소스류, 냉동 육가공', 85, '김담당', '구매팀장', '', '']])
+  ws['!cols'] = AC_COLS.map(function(c){ return { wch: Math.max(12, c.length * 2 + 2) } })
+  const guide = XLSX.utils.aoa_to_sheet([['칸', '넣는 방법'], ['고객사명', '꼭 넣음. 이미 등록된 이름이면 그 거래처를 고침'], ['담당MA', '꼭 넣음. 대시보드에 등록된 구성원 이름'], ['거래상태', AC_DEAL.join(' / ') + ' (비우면 거래 중)'], ['날짜 칸', '2027-03-31 형식 (엑셀 날짜 칸도 가능)'], ['자동연장(Y/N)', 'Y 또는 N (비우면 N)'], ['재계약상태', AC_RENEW.join(' / ') + ' (비우면 미착수)'], ['월평균매출(백만원)', '숫자만. 예: 85'], ['예시 줄', '고객사명이 (예시)로 시작하는 줄은 등록되지 않음']])
+  guide['!cols'] = [{ wch: 22 }, { wch: 70 }]
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '거래처'); XLSX.utils.book_append_sheet(wb, guide, '작성 방법'); XLSX.writeFile(wb, '거래처_재계약_업로드양식.xlsx')
+}
+// 엑셀 날짜 칸(Date·일련번호)과 글자 날짜를 YYYY-MM-DD 로. 못 읽으면 null, 빈칸은 ''
+function acDate(v){
+  if(v == null || v === '') return ''
+  const p2 = function(n){ return ('0' + n).slice(-2) }
+  if(v instanceof Date){ if(isNaN(v)) return null; const d = new Date(v.getTime() + 12 * 3600000); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) }
+  if(typeof v === 'number'){ if(v < 20000 || v > 80000) return null; const d = new Date(Math.round((v - 25569) * 86400000)); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) }
+  const m = String(v).trim().match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?$/)
+  if(!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return null
+  return m[1] + '-' + p2(m[2]) + '-' + p2(m[3])
+}
+function acParse(inp){
+  const f = inp.files && inp.files[0], out = document.getElementById('acx-out'), btn = document.getElementById('acx-save'); if(!f) return
+  const rd = new FileReader()
+  rd.onload = function(e){
+    let rows
+    try{ const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:'', raw:true }) }
+    catch(x){ out.innerHTML = '<span style="color:var(--td)">파일을 읽지 못했습니다: ' + hmE(x.message || x) + '</span>'; return }
+    const res = acXRows(rows); AC._x = res.ok
+    const nu = res.ok.filter(function(x){ return x.id }).length
+    out.innerHTML = '<b style="color:var(--t1)">등록 가능 ' + res.ok.length + '건</b> (새로 등록 ' + (res.ok.length - nu) + ' · 기존 수정 ' + nu + ') · 제외 ' + res.bad.length + '건'
+      + (res.bad.length ? '<div style="max-height:140px;overflow-y:auto;margin-top:6px;color:var(--td)">' + res.bad.slice(0, 50).map(hmE).join('<br>') + (res.bad.length > 50 ? '<br>… 외 ' + (res.bad.length - 50) + '건' : '') + '</div>' : '')
+    if(btn) btn.disabled = !res.ok.length
+  }
+  rd.readAsArrayBuffer(f)
+}
+// 줄 검사. 반환 ok: [{ id(기존이면), rec }] — rec 에는 엑셀에서 채운 칸만 들어감(기존 수정 시 빈칸은 건드리지 않음)
+function acXRows(rows){
+  const ok = [], bad = [], sc = acScope(), seen = {}
+  const head = (rows && rows[0] || []).map(function(x){ return String(x).replace(/\s/g, '') })
+  const col = function(name){ const i = head.indexOf(name.replace(/\s/g, '')); return i }
+  const idx = AC_COLS.map(col)
+  if(idx[0] < 0 || idx[1] < 0) return { ok:[], bad:['첫 줄(제목 줄)에 \'고객사명\'과 \'담당MA\' 칸이 있어야 합니다. 양식을 내려받아 써 주세요.'] }
+  ;(rows || []).slice(1).forEach(function(r, i){
+    const raw = function(k){ return idx[k] < 0 ? '' : r[idx[k]] }, v = function(k){ const x = raw(k); return x == null ? '' : String(x).trim() }, line = (i + 2) + '행: '
+    const name = v(0); if(!name && !v(1)) return
+    if(/^\(예시\)/.test(name)) return
+    if(!name) return bad.push(line + '고객사명 없음')
+    const key = acNorm(name); if(seen[key]) return bad.push(line + '파일 안에서 고객사명이 겹침 (' + name + ')'); seen[key] = 1
+    const old = AC.rows.filter(function(x){ return acNorm(x.client_name) === key })[0]
+    const ma = v(1) || (old ? old.ma_name : '')
+    if(!ma) return bad.push(line + '담당MA 없음')
+    if(sc.indexOf(ma) < 0 && !(acCanAll() && seesAllDivisions() && pvIsMember(ma))) return bad.push(line + (acCanAll() ? '담당MA가 내 범위의 구성원이 아님 (' : '본인 거래처만 등록 가능 (') + ma + ')')
+    if(old && !acCanAll() && old.ma_name !== acMine()) return bad.push(line + '다른 담당자가 이미 등록한 거래처 (' + name + ')')
+    const rec = { client_name: name, ma_name: ma }, set = function(k, val){ if(val !== '' && val != null) rec[k] = val }
+    set('industry', v(2))
+    const st = acNum(v(3)), sales = acNum(v(15)); if(isNaN(st)) return bad.push(line + '매장수는 숫자 (' + v(3) + ')'); if(isNaN(sales)) return bad.push(line + '월평균매출은 숫자 (' + v(15) + ')')
+    if(st != null) rec.stores = Math.round(st); if(sales != null) rec.monthly_sales_mm = sales
+    if(v(4)){ if(AC_DEAL.indexOf(v(4)) < 0) return bad.push(line + '거래상태는 ' + AC_DEAL.join('/') + ' (' + v(4) + ')'); rec.deal_status = v(4) }
+    const dk = [[5, 'deal_start', '거래시작일'], [6, 'contract_start', '계약시작일'], [7, 'contract_end', '계약만료일'], [13, 'next_action_date', '다음 할 일 예정일']]
+    for(let j = 0; j < dk.length; j++){ const d = acDate(raw(dk[j][0])); if(d === null) return bad.push(line + dk[j][2] + ' 날짜 형식 (' + v(dk[j][0]) + ')'); set(dk[j][1], d) }
+    if(rec.contract_start && rec.contract_end && rec.contract_end < rec.contract_start) return bad.push(line + '계약만료일이 시작일보다 빠름')
+    if(v(8)){ if(!/^(y|n|예|아니오|있음|없음|o|x)$/i.test(v(8))) return bad.push(line + '자동연장은 Y 또는 N (' + v(8) + ')'); rec.auto_renew = /^(y|예|있음|o)$/i.test(v(8)) }
+    if(v(9)){ if(AC_RENEW.indexOf(v(9)) < 0) return bad.push(line + '재계약상태는 ' + AC_RENEW.join('/') + ' (' + v(9) + ')'); rec.renew_status = v(9) }
+    set('renew_note', v(10)); set('competitor', v(11)); set('next_action', v(12)); set('key_items', v(14)); set('contact_name', v(16)); set('contact_title', v(17)); set('contact_phone', v(18)); set('memo', v(19))
+    acRoll(rec, false)
+    ok.push({ id: old ? old.id : 0, rec: rec })
+  })
+  return { ok:ok, bad:bad }
+}
+async function acXlsxSave(){
+  const list = AC._x || []; if(!list.length) return
+  if(!confirm('거래처 ' + list.length + '건을 등록(또는 수정)할까요?')) return
+  const btn = document.getElementById('acx-save'); if(btn){ btn.disabled = true; btn.textContent = '등록 중…' }
+  const me = acMine(), fresh = list.filter(function(x){ return !x.id }).map(function(x){ return Object.assign({ created_by: me }, x.rec) })
+  let fail = 0, msg = ''
+  for(let i = 0; i < fresh.length; i += 200){
+    const res = await sb.from('client_accounts').insert(fresh.slice(i, i + 200))
+    if(res.error){ fail += Math.min(200, fresh.length - i); msg = String(res.error.message || res.error) }
+  }
+  for(const x of list.filter(function(y){ return y.id })){
+    const res = await sb.from('client_accounts').update(Object.assign({ updated_at: new Date().toISOString(), updated_by: me }, x.rec)).eq('id', x.id)
+    if(res.error){ fail++; msg = String(res.error.message || res.error) }
+  }
+  if(fail) alert(fail + '건을 등록하지 못했습니다: ' + (/duplicate|unique/i.test(msg) ? '이미 다른 담당자가 등록한 거래처가 있습니다.' : msg))
+  const ov = document.getElementById('pv-ov'); if(ov) ov.remove()
+  await acLoad(true).catch(function(){}); renderAcct()
+  if(!fail) alert(list.length + '건을 등록했습니다.')
+}
+function acExport(){
+  const rows = (AC._v && AC._v.length ? AC._v : acRows())
+  const aoa = [AC_COLS.concat(['최근 재계약일'])].concat(rows.map(function(r){
+    return [r.client_name, r.ma_name, r.industry || '', r.stores == null ? '' : r.stores, r.deal_status || '', r.deal_start || '', r.contract_start || '', r.contract_end || '', r.auto_renew ? 'Y' : 'N', r.renew_status || '', r.renew_note || '', r.competitor || '', r.next_action || '', r.next_action_date || '', r.key_items || '', r.monthly_sales_mm == null ? '' : Number(r.monthly_sales_mm), r.contact_name || '', r.contact_title || '', r.contact_phone || '', r.memo || '', r.renewed_at || '']
+  }))
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = aoa[0].map(function(c){ return { wch: Math.max(12, String(c).length * 2 + 2) } })
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '거래처'); XLSX.writeFile(wb, '거래처_재계약_' + pvToday() + '.xlsx')
 }
 
 function setupRealtime(){
