@@ -6868,7 +6868,7 @@ function pvHome(){
 //  테이블: ma_tasks(범용·전용 과제), trend_rank·trend_issues·trend_keywords·trend_block(네이버 트렌드), tm_logs.call_purpose — task_trend_schema.sql
 //  ⚠ 기록 칸(#hm-form)은 입력 중에 다시 그리지 않음 (한글 IME 회귀 방지) — hmDrawForm 의 key 비교를 없애지 말 것
 // ══════════════════════════════════════════
-const HM = { view:'', task:'tm', period:'month', team:'all', rdDays:30, rdMetric:'count', rdSize:'l', rdMore:false, trMore:false,
+const HM = { view:'', task:'tm', period:'month', team:'all', rdDays:90, rdMetric:'count', rdSize:'l', rdMore:false, trMore:false,
   tasks:[], tasksOk:true, trends:[], trendDay:'', trendOk:true, issues:[], issueDay:'', block:{}, _tk:[], loaded:false, loading:false, err:'', rdErr:'', at:0,
   sel:{}, formKey:'', tid:{}, _o:{}, _t:[] }
 const HM_KIND = { common:'범용상품 개선', exclusive:'전용상품' }
@@ -6879,7 +6879,7 @@ const HM_TM_CR = ['종결','추가상담','보류']
 const HM_PURPOSES = { common:['기존 품목 전환','신규 품목 제안','단가 개선','규격 변경'], exclusive:['원가 개선','규격 변경','신규 개발','재고·납기'] }
 const HM_STAGES = { common:['제안 전','제안 완료','회신 대기','확정'], exclusive:['협의 중','샘플 진행','합의','적용 완료'] }
 const HM_STATUS = { open:['진행 중','y'], submitted:['판정 대기','b'], rework:['보완 요청','r'], done:['완료','g'] }
-const HM_SIZES = [['s','5곳 이하'],['m','6~20곳'],['l','21곳 이상']]
+const HM_SIZES = [['s','5곳 이하'],['m','6~20곳'],['l','21곳 이상'],['x','100곳 이상']]
 
 function hmE(s){ return escHtml(s == null ? '' : String(s)) }
 function hmAdd(ds, n){ const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') }
@@ -7361,7 +7361,7 @@ function hmDrawRadar(){
   let body
   if(!RD.loaded) body = '<div class="hm-sub" style="font-size:13px">' + (HM.rdErr ? '레이더 자료를 불러오지 못했습니다.' : '레이더 자료를 불러오는 중…') + '</div>'
   else {
-    const lo = HM.rdSize === 's' ? 1 : HM.rdSize === 'm' ? 6 : 21, hi = HM.rdSize === 's' ? 5 : HM.rdSize === 'm' ? 20 : Infinity
+    const lo = HM.rdSize === 's' ? 1 : HM.rdSize === 'm' ? 6 : HM.rdSize === 'x' ? 100 : 21, hi = HM.rdSize === 's' ? 5 : HM.rdSize === 'm' ? 20 : Infinity
     const rows = RD.rows.filter(function(b){ return !b.ftc_deleted && (b.stores || 0) >= lo && (b.stores || 0) <= hi }).map(function(b){
       const net = days === 30 ? b.net30 : b.net90, base = (b.stores || 0) - net
       return { name:b.name, stores:b.stores || 0, net:net, op:(days === 30 ? b.open30 : b.open90) || 0, cl:(days === 30 ? b.close30 : b.close90) || 0, fresh: base <= 0, rate: base > 0 ? net / base * 100 : 0 }
@@ -9781,6 +9781,8 @@ function rdMapLinks(name){
 
 // ── 레이더: 순증 매장 수 중심으로 보기 (증가율은 참고) ──
 ;(function(){
+  // 처음 열었을 때의 기본값: 매장 5곳 이상, 90일 순증순
+  RD.mn = 5; RD.sk = 'net90'; RD.sd = -1
   // 열 순서: 30일 · 90일 · 1년 순증을 앞에 모으고, 증가율은 뒤쪽 '참고' 묶음으로
   const order = ['name', 'status', 'trend', 'stores', 'net30', 'net90', 'net365', 'open365', 'close365', 'tmlabel', 'rate30', 'rate90', 'rate365'], by = {}
   RD_COLS.forEach(function(c){ by[c[0]] = c })
@@ -10095,6 +10097,7 @@ async function kmShow(){
     if(!b || !box || RD._open !== no || document.getElementById('rd-km')) return out
     const anchor = box.querySelector('.rd-maps') || box.querySelector('.sr')
     if(anchor) anchor.insertAdjacentHTML('afterend', kmBox(b))
+    if(KMAP.key && document.getElementById('km-open')) kmShow()      // 키가 등록돼 있으면 누르지 않아도 바로 지도 표시
     return out
   }
 })()
