@@ -627,6 +627,24 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .rd-rule-t{font-weight:700;color:var(--t1);margin-bottom:6px}
 .rd-rule-i{display:flex;gap:10px;align-items:baseline;padding:3px 0;line-height:1.5}
 .rd-rule-n{flex:0 0 64px}
+/* 레이더 상세 창: 카카오 지도 */
+.rd-km{margin:8px 0 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.rd-km #km-out{width:100%}
+.km-sum{font-size:13px;margin-bottom:6px}
+.km-map{width:100%;height:340px;border:1px solid var(--b2);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.km-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px;font-size:12px;margin-bottom:6px}
+.km-err{color:#B3261E}
+.km-iw{padding:6px 10px;font-size:12px;white-space:nowrap}
+.km-adm{font-size:12px}
+.km-adm summary{cursor:pointer;color:var(--t2)}
+.km-key{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.km-key input{width:260px}
+/* DB관리 표: 레이더 기준 매장 수 + 기존 가맹점수 */
+.st-n{font-variant-numeric:tabular-nums}
+.st-tag{display:inline-block;margin-left:2px;padding:1px 6px;border-radius:4px;font-size:10px;line-height:1.5;white-space:nowrap}
+.st-tag.g{background:#E6F4EF;color:#00694D}.st-tag.y{background:#FFF1D6;color:#8A5200}.st-tag.n{background:var(--bg2);color:var(--t2)}
+.st-org{display:inline-block;margin-left:6px;font-size:11px;color:var(--t2);border-bottom:1px dashed var(--b2);cursor:pointer;white-space:nowrap}
+.st-org:hover,.st-org:focus-visible{color:var(--t1)}
 </style>
 </head>
 <body>
@@ -1476,6 +1494,7 @@ async function pushConfigSnapshot(){
         campaignStart: (typeof CAMPAIGN_START!=='undefined'?CAMPAIGN_START:null),
         v2: (typeof V2!=='undefined' && V2 ? { start: V2.start || '', priority: V2.priority || [], small: (typeof v2Small==='function' ? v2Small() : 5) } : null),   // 2.0 시작일·우선 배정 (hm_v2)
         act: (typeof arCfgOut==='function' ? arCfgOut() : null),   // 활동일보 설정: 카테고리·유류 단가·기본 출발지 (hm_act)
+        kmap: (typeof KMAP!=='undefined' && KMAP.key ? KMAP.key : ''),   // 카카오 지도 화면용 키(JavaScript 키) — 관리자가 화면에서 등록 (hm_road)
         updatedAt: new Date().toISOString()
       },
       updated_at: new Date().toISOString()
@@ -1744,7 +1763,8 @@ function _getDbForWorkday(dbList, dayIndex, v2){
   // ⚠ 정렬 기준은 branches_base(레이더 전환 직전 가맹점수) 우선 — branches는 레이더 매장 수로 매일 바뀌므로 그대로 쓰면 배정 순서·이월 목록이 매일 흔들림
   const _k = function(r){ return r.branches_base != null ? r.branches_base : (r.branches || 0) }
   const _p = function(r){ return (v2 && typeof v2Prio==='function') ? v2Prio(r) : 0 }   // 2.0: 유망 브랜드 우선
-  const sorted = [...dbList].sort((a,b)=>(_p(b)-_p(a)) || (_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
+  const _t = function(r){ return (v2 && typeof v2TierRank==='function') ? v2TierRank(_k(r)) : 0 }   // 2.0: 1순위 → 2순위 → 3순위
+  const sorted = [...dbList].sort((a,b)=>(_p(b)-_p(a)) || (_t(b)-_t(a)) || (_k(b)-_k(a)) || ((a.id||0)-(b.id||0)))
   return sorted[dayIndex % sorted.length]
 }
 
@@ -1810,6 +1830,7 @@ async function loadConfigSnapshot(){
     if(snap.campaignStart){ CAMPAIGN_START = snap.campaignStart }
     if(snap.v2 && typeof snap.v2==='object' && typeof V2!=='undefined'){ V2.start = snap.v2.start || ''; V2.priority = Array.isArray(snap.v2.priority) ? snap.v2.priority : []; if(+snap.v2.small >= 1) V2.small = +snap.v2.small; V2._ps = null }
     if(snap.act && typeof arCfgApply==='function') arCfgApply(snap.act)
+    if(typeof KMAP!=='undefined') KMAP.key = (typeof snap.kmap==='string') ? snap.kmap : ''
     if(typeof refreshOrgDerived==='function') refreshOrgDerived()
     const _teamNames = (ORG.divisions||[]).flatMap(function(d){ return (d.teams||[]).map(function(t){ return t.name+'('+ (t.members||[]).length +'명)' }) })
     console.log('[조직] 스냅샷 로드 완료 · 팀:', _teamNames.join(', '))
@@ -3767,7 +3788,7 @@ function dbPanelHtml(){
   h += '<div class="dbtw"><table class="dbt">'
     + '<colgroup><col style="width:13%"><col style="width:13%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:9%"><col style="width:13%"><col style="width:11%"><col style="width:13%"></colgroup>'
     + '<thead><tr>'
-    + '<th>상호</th><th>영업표지</th><th>가맹점</th><th>사업부</th><th>권역</th><th>차수</th><th>대상</th><th>1차 담당</th><th>2차 담당</th><th>관리</th>'
+    + '<th>상호</th><th>영업표지</th><th title="레이더(인허가) 매장 수 기준. 레이더에 잡히지 않으면 처음 올린 가맹점수(기존)를 사용">매장 수</th><th>사업부</th><th>권역</th><th>차수</th><th>대상</th><th>1차 담당</th><th>2차 담당</th><th>관리</th>'
     + '</tr></thead><tbody id="db-tbody"></tbody></table></div>'
 
   h += '</div>'
@@ -3892,7 +3913,7 @@ function refreshDBTable(){
           ? `<span style="cursor:pointer;border-bottom:1px dashed var(--b2)" onclick="renameCompany(${r.id})" title="클릭하여 영업표지 수정">${escHtml(r.name)}</span>`
           : escHtml(r.name)}${doneBadge}${histBadge}</td>`
       + `<td>${isLeader()
-          ? `<span style="cursor:pointer;border-bottom:1px dashed var(--b2)" onclick="editBranches(${r.id})" title="클릭하여 수정">${(r.branches||0).toLocaleString()}</span>`
+          ? (typeof stCell==='function' ? stCell(r) : `<span style="cursor:pointer;border-bottom:1px dashed var(--b2)" onclick="editBranches(${r.id})" title="클릭하여 수정">${(r.branches||0).toLocaleString()}</span>`)
           : '<span style="color:var(--t3)">●●</span>'}</td>`
       + `<td>${isAdmin()
           ? `<select onchange="changeDivision(${r.id},this.value)" style="font-size:10px;padding:2px 3px;border-radius:6px;border:0.5px solid var(--b2);background:var(--bg1);color:var(--t2);max-width:60px" title="사업부 이관">${['남부','중부'].map(function(d){return '<option value="'+d+'"'+(rowDivision(r)===d?' selected':'')+'>'+d+'</option>'}).join('')}</select>`
@@ -8437,6 +8458,8 @@ const V2_T1 = 30, V2_T2 = 200, V2_T3 = 500        // 1순위 ~30 · 2순위 ~200
 function v2Small(){ const n = Math.round(+V2.small); return n >= 1 && n <= 999 ? n : 5 }
 // 순위: 'S' = 성장추진팀 몫(1~5개) · 1 = 6~30개 · 2 = 31~200개 · 3 = 201~500개 · 0 = TM 제외(0개 또는 501개 이상)
 function v2Tier(n){ n = +n || 0; return n < 1 || n >= V2_MEGA ? 0 : n <= v2Small() ? 'S' : n <= V2_T1 ? 1 : n <= V2_T2 ? 2 : 3 }
+// 매일의 TM 대상 순서: 1순위 → 2순위 → 3순위 → 그 밖(1~5개 등). 숫자가 클수록 먼저
+function v2TierRank(n){ const t = v2Tier(n); return t === 1 ? 3 : t === 2 ? 2 : t === 3 ? 1 : 0 }
 function v2TierName(t){ return t === 'S' ? '성장추진팀 몫 (1~' + v2Small() + '개)' : t === 1 ? '1순위' : t === 2 ? '2순위' : t === 3 ? '3순위' : 'TM 제외' }
 // 레이더 매장 수(정보공개서 브랜드명으로 인허가 매장을 센 값). 같은 이름이 여럿이면 큰 값
 function v2StoreMap(){ const m = {}; if(typeof RD !== 'undefined' && RD.loaded) RD.rows.forEach(function(b){ if(b._nofr) return; const k = v2Norm(b.name); if(k) m[k] = Math.max(m[k] || 0, +b.stores || 0) }); return m }
@@ -8444,10 +8467,34 @@ function v2StoreMap(){ const m = {}; if(typeof RD !== 'undefined' && RD.loaded) 
 // 업체 DB 가맹점수(30곳 이상)의 절반에도 못 미치면 상호 예외가 등록되기 전까지 업체 DB 값을 씀
 function v2Stores(r, map){
   const db = +r.branches || 0, rd = map ? map[v2Norm(r.name)] : undefined
-  if(rd == null) return { n: db, src: 'none' }
-  if(rd === 0 && db > 0) return { n: db, src: 'zero' }
-  if(db >= 30 && rd < db * 0.5) return { n: db, src: 'gap' }
-  return { n: rd, src: 'rd' }
+  if(rd == null) return { n: db, src: 'none', rd: null, db: db }
+  if(rd === 0 && db > 0) return { n: db, src: 'zero', rd: 0, db: db }
+  if(db >= 30 && rd < db * 0.5) return { n: db, src: 'gap', rd: rd, db: db }
+  return { n: rd, src: 'rd', rd: rd, db: db }
+}
+// ── DB관리 표: 매장 수는 레이더(인허가) 기준으로 보여 주고, 처음 올린 가맹점수는 '기존'으로 함께 표시 ──
+//   레이더에 잡히지 않는 브랜드(없음 · 0곳 · 기존 값의 절반 미만)는 기존 가맹점수를 대신 씀. DB 값은 바꾸지 않음(화면에서만 계산)
+const ST = { map: null, n: -1, asked: false }
+function stMap(){
+  if(typeof RD === 'undefined' || !RD.loaded) return null
+  if(!ST.map || ST.n !== RD.rows.length){ ST.map = v2StoreMap(); ST.n = RD.rows.length }
+  return ST.map
+}
+function stOf(r){ const m = stMap(); return m ? v2Stores(r, m) : null }
+// 레이더 자료가 아직 없으면 한 번 불러온 뒤 표를 다시 그림
+function stEnsure(){
+  if(ST.asked || typeof RD === 'undefined' || RD.loaded || typeof rdLoad !== 'function') return
+  ST.asked = true
+  Promise.resolve().then(function(){ return rdLoad() }).then(function(){ if(RD.loaded && typeof refreshDBTable === 'function' && document.getElementById('tab-db') && document.getElementById('tab-db').classList.contains('active')) refreshDBTable() }).catch(function(){})
+}
+function stCell(r){
+  const db = +r.branches || 0, edit = '<span class="st-org" role="button" tabindex="0" onclick="editBranches(' + r.id + ')" title="처음 올린 가맹점수(정보공개서 등). 눌러서 수정">기존 ' + db.toLocaleString() + '</span>'
+  const s = stOf(r)
+  if(!s){ stEnsure(); return '<b class="st-n">' + db.toLocaleString() + '</b> <span class="st-tag n">기존 값</span>' + '<span class="st-org" role="button" tabindex="0" onclick="editBranches(' + r.id + ')" title="눌러서 수정">수정</span>' }
+  if(s.src === 'rd') return '<b class="st-n">' + s.n.toLocaleString() + '</b> <span class="st-tag g" title="인허가 자료에서 상호가 일치한 영업 매장 수. 매일 갱신">레이더</span>' + (db !== s.n ? edit : '')
+  const why = s.src === 'none' ? ['레이더에 없음', '레이더에 이 브랜드가 없어 기존 가맹점수를 사용'] : s.src === 'zero' ? ['레이더 0곳', '인허가 자료에서 일치하는 매장을 찾지 못해 기존 가맹점수를 사용']
+    : ['레이더 ' + s.rd.toLocaleString(), '레이더 매장 수(' + s.rd.toLocaleString() + ')가 기존 가맹점수의 절반 미만 — 상호가 달라 덜 잡힌 것으로 보고 기존 가맹점수를 사용']
+  return '<b class="st-n">' + s.n.toLocaleString() + '</b> <span class="st-tag y" title="' + why[1] + '">기존 값 · ' + why[0] + '</span><span class="st-org" role="button" tabindex="0" onclick="editBranches(' + r.id + ')" title="눌러서 수정">수정</span>'
 }
 function v2On(ds){ return !!(V2 && V2.start && (ds || pvToday()) >= V2.start) }
 // 배정 순환 시작 기준(그날 제외): 2.0 시작일 전날과 기존 기준 중 늦은 쪽
@@ -8593,9 +8640,10 @@ async function v2Preview(){
     + '<div class="ac-wrap"><table class="ac-tbl" style="min-width:420px"><thead><tr><th>팀</th><th class="num">새로 배정</th><th class="num">그대로 맡는 곳</th><th class="num">구성원</th><th class="num">1인당 합계</th></tr></thead><tbody>' + teams.map(tr).join('') + '</tbody></table></div>'
     + '<div><span class="hm-lbl">우선 배정될 유망 브랜드 (최근 90일 매장 순증 상위 ' + V2_PROMISING + '곳 중 업체 DB에 있는 ' + pmIn.length + '곳)</span><div class="ac-logs" style="max-height:170px">' + pm.map(function(x, i){ return '<div class="hm-bf-item"><span class="hm-t3m">' + (i + 1) + '</span><span style="min-width:0;flex:1">' + hmE(x.brand) + ' <span class="hm-sub">+' + x.net90 + '곳 · 현재 ' + x.stores.toLocaleString() + '곳</span></span><span class="hm-t3m">' + hmE(who(x)) + '</span></div>' }).join('') + '</div></div>'
     + (s.nodiv + s.noteam ? '<div class="hm-warn y"><b>본점 소재지 확인이 필요한 업체 ' + (s.nodiv + s.noteam) + '곳</b>사업부나 남부 팀이 지정되지 않아 배정에서 빠집니다. 목록을 내려받아 확인한 뒤 DB관리에서 사업부·팀을 지정하면 다음 미리 보기부터 포함됩니다.</div>' : '')
+    + v2RadarOnlyBox()
     + '<div class="hm-sb"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="v2Export(\'all\')">배정안 전체 내려받기</button>' + (s.nodiv + s.noteam ? '<button type="button" class="hm-btn n sm" onclick="v2Export(\'todo\')">확인 필요 목록 내려받기</button>' : '') + '</div>'
     + '<button type="button" class="hm-btn" id="v2-apply" onclick="v2Apply()">이대로 적용 (' + p.changes.length.toLocaleString() + '곳 변경)</button></div>'
-    + '<div class="hm-sub">적용하면 현재 배정 상태를 엑셀로 먼저 내려받은 뒤 업체 DB의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다. TM 기록은 바뀌지 않습니다.</div>'
+    + '<div class="hm-sub">적용하면 현재 배정 상태를 엑셀로 먼저 내려받은 뒤 업체 DB의 사업부·팀·1차 담당·TM 대상 여부를 바꾸고, 판정 매장 수를 배정 순서 기준값으로 저장합니다(' + v2BaseRows(p).length.toLocaleString() + '곳). 2.0 시작일부터 매일의 TM 대상은 유망 브랜드 → 1순위 → 2순위 → 3순위 순서로 나옵니다. TM 기록은 바뀌지 않습니다.</div>'
 }
 function v2Sheet(rows, withNow){
   const tn = function(id){ return id ? (teamName(id) || id) : '' }
@@ -8613,7 +8661,7 @@ function v2Export(kind){
 }
 async function v2Apply(){
   const p = V2._plan; if(!p || p.err || !isAdmin()) return
-  if(!p.changes.length){ alert('바뀔 내용이 없습니다.'); return }
+  if(!p.changes.length && !v2BaseRows(p).length){ alert('바뀔 내용이 없습니다.'); return }
   if(!confirm('업체 ' + p.changes.length.toLocaleString() + '곳의 사업부·팀·1차 담당·TM 대상 여부를 바꿉니다.\n\n· 새로 배정 ' + p.stat.assigned.toLocaleString() + '곳 · TM 제외 ' + (p.stat.mega + p.stat.zero) + '곳 · 기존 담당 유지 ' + p.stat.keep + '곳\n· 적용 전에 현재 상태를 엑셀로 내려받습니다(되돌릴 때 필요).\n\n적용할까요?')) return
   const btn = document.getElementById('v2-apply'); if(btn){ btn.disabled = true; btn.textContent = '적용 중…' }
   try{ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(v2Sheet(p.rows, true)), '적용 전후'); XLSX.writeFile(wb, '2.0_재배정_적용전백업_' + pvToday() + '.xlsx') }
@@ -8632,11 +8680,61 @@ async function v2Apply(){
   }
   if(fail){ alert('적용 중 오류가 나서 멈췄습니다 (' + done.toLocaleString() + '곳까지 반영): ' + fail + '\n화면을 새로고침한 뒤 미리 보기를 다시 눌러 남은 것을 이어서 적용하세요.'); if(btn){ btn.disabled = false; btn.textContent = '이대로 적용' } return }
   p.changes.forEach(function(x){ x.r.division = x.now.division || null; x.r.region = x.now.region || null; x.r.assign1 = x.now.assign1 || null; x.r.is_target = x.now.is_target })
+  // 판정 매장 수를 배정 순서 기준값(branches_base)으로 저장 → PC · 모바일 · 아침 브리핑 준비가 같은 순위로 계산
+  const base = v2BaseRows(p), byN = {}; let bdone = 0, bfail = ''
+  base.forEach(function(x){ (byN[x.n] = byN[x.n] || []).push(x) })
+  for(const n of Object.keys(byN)){
+    for(let i = 0; i < byN[n].length && !bfail; i += 200){
+      const part = byN[n].slice(i, i + 200), res = await sb.from('company_db').update({ branches_base: +n }).in('id', part.map(function(x){ return x.r.id }))
+      if(res.error) bfail = String(res.error.message || res.error); else { part.forEach(function(x){ x.r.branches_base = +n }); bdone += part.length; if(btn) btn.textContent = '순서 기준값 저장 중… ' + bdone.toLocaleString() + ' / ' + base.length.toLocaleString() }
+    }
+    if(bfail) break
+  }
+  if(bfail) alert('배정은 반영됐지만 순서 기준값 저장 중 오류가 났습니다 (' + bdone.toLocaleString() + '곳까지): ' + bfail + '\n미리 보기를 다시 눌러 적용하면 남은 것을 이어서 저장합니다.')
   V2.priority = p.promising.filter(function(x){ return x.row }).map(function(x){ return x.row.name }); V2._ps = null
   await pushConfigSnapshot()
   V2._plan = null
   alert('재배정을 적용했습니다: ' + done.toLocaleString() + '곳 변경, 우선 배정 ' + V2.priority.length + '곳 지정.')
   if(typeof reRenderActive === 'function') reRenderActive(); v2Panel()
+}
+// 배정 순서 기준값을 고쳐야 하는 업체 (TM 대상으로 남는 곳 중 기준값이 판정 매장 수와 다른 곳)
+function v2BaseRows(p){ return p.rows.filter(function(x){ return (x.tag === 'keep' || x.tag === 'assigned') && (x.r.branches_base == null ? null : +x.r.branches_base) !== x.n }) }
+// 레이더에는 있는데 업체 목록(DB관리)에 없는 브랜드: 매장 1곳 이상만. 공정위에서 삭제된 브랜드는 새로 넣지 않음(이미 있는 업체는 그대로 보존)
+function v2RadarOnly(){
+  if(typeof RD === 'undefined' || !RD.loaded) return []
+  const have = {}; CACHE.db.forEach(function(r){ const k = v2Norm(r.name); if(k) have[k] = 1 })
+  const seen = {}
+  return RD.rows.filter(function(b){ const k = v2Norm(b.name); if(b._nofr || b.ftc_deleted || !k || have[k] || seen[k] || !(b.stores >= 1) || b.status === '일반상호') return false; seen[k] = 1; return true })
+    .sort(function(a, b){ return (b.stores || 0) - (a.stores || 0) })
+}
+function v2RadarOnlyBox(){
+  const l = v2RadarOnly(); if(!l.length) return '<div class="hm-sub" id="v2-ro">레이더에만 있고 업체 목록에 없는 브랜드: 없음</div>'
+  const c = { S:0, 1:0, 2:0, 3:0, 0:0 }; l.forEach(function(b){ c[v2Tier(b.stores)]++ })
+  return '<div class="hm-warn y" id="v2-ro"><b>레이더에만 있고 업체 목록에 없는 브랜드 ' + l.length.toLocaleString() + '곳</b>매장 1곳 이상인 브랜드입니다 (1~' + v2Small() + '개 ' + c.S.toLocaleString() + ' · 1순위 ' + c[1].toLocaleString() + ' · 2순위 ' + c[2].toLocaleString() + ' · 3순위 ' + c[3].toLocaleString() + ' · ' + V2_MEGA + '개 이상 ' + c[0].toLocaleString() + '). 추가하면 사업부 · 담당이 비어 있는 상태로 들어가며, 본점 소재지를 넣은 뒤 미리 보기를 다시 누르면 배정에 포함됩니다. 예: '
+    + l.slice(0, 5).map(function(b){ return hmE(b.name) + ' ' + (b.stores || 0) + '곳' }).join(', ')
+    + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="v2RadarOnlyExport()">목록 내려받기</button><button type="button" class="hm-btn sm" id="v2-ro-add" onclick="v2RadarOnlyAdd()">업체 목록에 추가</button></div></div>'
+}
+function v2RadarOnlyExport(){
+  const l = v2RadarOnly(), wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['영업표지', '상호', '업종', '레이더 매장 수', '순위', '상태', '공정위 등록번호']].concat(l.map(function(b){ return [b.name, b.hq || '', b.industry || '', b.stores || 0, v2TierName(v2Tier(b.stores)), b.status || '', b.brand_no] }))), '레이더에만 있는 브랜드')
+  XLSX.writeFile(wb, '레이더에만_있는_브랜드_' + pvToday() + '.xlsx')
+}
+async function v2RadarOnlyAdd(){
+  if(!isAdmin()) return
+  const l = v2RadarOnly(); if(!l.length){ alert('추가할 브랜드가 없습니다.'); return }
+  if(!confirm('레이더에만 있는 브랜드 ' + l.length.toLocaleString() + '곳을 업체 목록에 추가합니다.\n\n· 사업부 · 팀 · 담당은 비어 있는 상태로 들어갑니다\n· 가맹점수는 레이더 매장 수로 들어갑니다\n\n추가할까요?')) return
+  const btn = document.getElementById('v2-ro-add'); if(btn){ btn.disabled = true; btn.textContent = '추가 중…' }
+  const rows = l.map(function(b){ const n = b.stores || 0, ph = typeof calcPhase === 'function' ? calcPhase(n) : 3
+    return { name: b.name, brand_name: b.hq || null, industry: b.industry || null, category: b.industry || null, branches: n, branches_base: n, division: null, region: null, is_target: n < V2_MEGA, phase: ph, phase_approved: ph === 1, assign1: null, assign2: null, r2_enabled: false, radar_no: b.brand_no } })
+  let done = 0, fail = ''
+  for(let i = 0; i < rows.length && !fail; i += 200){
+    const res = await sb.from('company_db').insert(rows.slice(i, i + 200)).select()
+    if(res.error) fail = String(res.error.message || res.error)
+    else { (res.data || []).forEach(function(r){ CACHE.db.push(r) }); done += (res.data || rows.slice(i, i + 200)).length; if(btn) btn.textContent = '추가 중… ' + done.toLocaleString() + ' / ' + rows.length.toLocaleString() }
+  }
+  alert(fail ? '추가 중 오류가 나서 멈췄습니다 (' + done.toLocaleString() + '곳까지 추가): ' + fail : '업체 목록에 ' + done.toLocaleString() + '곳을 추가했습니다. 본점 소재지를 넣은 뒤 미리 보기를 다시 눌러 주세요.')
+  if(typeof rdLink === 'function'){ try{ rdLink() }catch(e){} }
+  v2Preview()
 }
 // 인력관리 탭을 그릴 때 2.0 칸을 덧붙임
 if(typeof renderStaff === 'function'){ const _v2RenderStaff = renderStaff; renderStaff = function(){ const r = _v2RenderStaff.apply(this, arguments); try{ v2Panel() }catch(e){ console.warn('2.0 설정 칸 표시 실패', e) } return r } }
@@ -9888,6 +9986,115 @@ function rsRedraw(){ const old = document.getElementById('rs-card'); if(!old) re
   renderAcct = function(){
     const out = _r.apply(this, arguments), el = document.getElementById('tab-acct'), hm = el && el.querySelector('.hm')
     if(hm && isLoggedIn() && !document.getElementById('rs-card')){ hm.insertAdjacentHTML('beforeend', rsCard()); rsPaint() }
+    return out
+  }
+})()
+
+// ── 3) 레이더 상세 창 안에 카카오 지도로 브랜드 매장 표시 ──
+//  · 창을 열 때마다 카카오에 실시간으로 물어 화면에만 보여 줌 (조회 결과는 어디에도 저장하지 않음)
+//  · 화면용 키(JavaScript 키)는 관리자가 화면에서 등록 → 공유 설정에 저장. 이 파일에는 키를 적지 않음
+//  · 카카오가 외부에 제공하는 장소만 나오므로 카카오맵 화면보다 적게 나올 수 있음
+const KMAP = { key: '', loading: null, ok: false }
+const KM_NOT = /(반점|주점|상점|매점|전문점|분식점|음식점|정육점|제과점|백화점|편의점|할인점|직판점|판매점|대리점)$/
+function kmNorm(s){ return String(s || '').replace(/\([^)]*\)/g, '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '') }
+// 상호가 '브랜드명' 그대로이거나 '브랜드명 + ○○점/○○호/○○캠퍼스'인 곳만 그 브랜드 매장으로 봄
+function kmIsStore(place, brand){
+  const b = kmNorm(brand), p = kmNorm(place); if(!b || p.indexOf(b) !== 0) return false
+  const r = p.slice(b.length); return r === '' || (/(점|호|캠퍼스)$/.test(r) && !KM_NOT.test(r))
+}
+function kmLoad(){
+  if(KMAP.ok && window.kakao && kakao.maps && kakao.maps.services) return Promise.resolve()
+  if(!KMAP.key) return Promise.reject(new Error('nokey'))
+  if(KMAP.loading) return KMAP.loading
+  KMAP.loading = new Promise(function(res, rej){
+    const s = document.createElement('script'), fail = function(why){ KMAP.loading = null; try{ s.remove() }catch(e){} rej(new Error(why)) }
+    s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(KMAP.key) + '&libraries=services&autoload=false'
+    s.onload = function(){ try{ kakao.maps.load(function(){ KMAP.ok = true; res() }) }catch(e){ fail('sdk') } }
+    s.onerror = function(){ fail('sdk') }
+    document.head.appendChild(s)
+    setTimeout(function(){ if(!KMAP.ok) fail('timeout') }, 12000)
+  })
+  return KMAP.loading
+}
+// 음식점(FD6) · 카페(CE7) 분류에서 브랜드명으로 찾음. 분류마다 45건까지만 받을 수 있음
+function kmSearch(q){
+  return new Promise(function(res){
+    const ps = new kakao.maps.services.Places(), out = { docs: [], total: 0, capped: false, err: '' }, codes = ['FD6', 'CE7']
+    const run = function(ci){
+      if(ci >= codes.length){ res(out); return }
+      let first = true
+      ps.keywordSearch(q, function(data, status, pg){
+        if(status === kakao.maps.services.Status.OK){
+          out.docs = out.docs.concat(data || [])
+          if(first){ out.total += (pg && pg.totalCount) || (data || []).length; first = false }
+          if(pg && pg.hasNextPage){ pg.nextPage(); return }
+          if(pg && pg.totalCount > 45) out.capped = true
+        } else if(status !== kakao.maps.services.Status.ZERO_RESULT) out.err = String(status)
+        run(ci + 1)
+      }, { category_group_code: codes[ci], size: 15 })
+    }
+    run(0)
+  })
+}
+// 지도 키를 넣을 수 있는 사람: 실제 관리자 (공유 설정 저장 권한과 같게)
+function kmAdm(){ return typeof isRealAdmin === 'function' ? isRealAdmin() : isAdmin() }
+function kmBox(b){
+  const adminKey = kmAdm() ? '<div class="km-key"><label class="hm-sub" for="km-key-in">카카오 지도 화면용 키 (JavaScript 키)</label><input class="hm-in" id="km-key-in" type="password" autocomplete="off" placeholder="' + (KMAP.key ? '등록됨 — 바꾸려면 새 키 입력' : 'JavaScript 키 입력') + '"><button type="button" class="hm-btn n sm" onclick="kmKeySave()">저장</button></div>' : ''
+  return '<div class="rd-km" id="rd-km" data-no="' + escHtml(b.brand_no) + '">'
+    + (KMAP.key ? '<button type="button" class="btn s" id="km-open" onclick="kmShow()">이 창에서 카카오 지도로 매장 보기</button>'
+                : '<span class="rd-maps-n">' + (kmAdm() ? '카카오 지도를 이 창에서 보려면 화면용 키를 등록하세요. REST API 키가 아니라 JavaScript 키이며, 카카오 개발자 사이트에 이 사이트 주소가 등록돼 있어야 합니다.' : '관리자가 카카오 지도 키를 등록하면 이 창에서 매장 위치를 볼 수 있습니다.') + '</span>')
+    + '<div id="km-out"></div>' + (kmAdm() ? '<details class="km-adm"><summary>지도 키 설정</summary>' + adminKey + '</details>' : '') + '</div>'
+}
+async function kmKeySave(){
+  if(!kmAdm()) return
+  const e = document.getElementById('km-key-in'), v = e ? e.value.trim() : ''
+  if(!v){ alert('키를 입력하세요.'); return }
+  if(!/^[0-9a-zA-Z]{20,64}$/.test(v)){ alert('키 형식이 맞지 않습니다. 카카오 개발자 사이트의 JavaScript 키를 그대로 붙여 넣으세요.'); return }
+  KMAP.key = v; KMAP.ok = false; KMAP.loading = null
+  await pushConfigSnapshot()
+  alert('카카오 지도 키를 저장했습니다.')
+  const box = document.getElementById('rd-km'), b = box && RD.rows.find(function(x){ return x.brand_no === box.getAttribute('data-no') })
+  if(box && b) box.outerHTML = kmBox(b)
+}
+async function kmShow(){
+  const box = document.getElementById('rd-km'), out = document.getElementById('km-out'); if(!box || !out) return
+  const no = box.getAttribute('data-no'), b = RD.rows.find(function(x){ return x.brand_no === no }); if(!b) return
+  const btn = document.getElementById('km-open'); if(btn){ btn.disabled = true; btn.textContent = '지도 불러오는 중…' }
+  const done = function(){ if(btn){ btn.disabled = false; btn.textContent = '지도 다시 불러오기' } }
+  try{ await kmLoad() }catch(e){
+    out.innerHTML = '<div class="rd-maps-n km-err">카카오 지도를 불러오지 못했습니다. ' + (e.message === 'nokey' ? '지도 키가 등록되지 않았습니다.' : '키가 JavaScript 키인지, 카카오 개발자 사이트에 이 사이트 주소(' + escHtml(location.origin) + ')가 등록돼 있는지 확인하세요.') + '</div>'
+    done(); return
+  }
+  const q = rdMapQ(b.name), r = await kmSearch(q)
+  if(!document.getElementById('km-out') || document.getElementById('rd-km').getAttribute('data-no') !== no) return
+  const seen = {}, hits = r.docs.filter(function(d){ if(!kmIsStore(d.place_name, q) || seen[d.id]) return false; seen[d.id] = 1; return true })
+  let h = '<div class="km-sum"><b>카카오 지도 기준 ' + hits.length.toLocaleString() + '곳' + (r.capped ? ' 이상' : '') + '</b><span class="hm-sub"> · 인허가 기준 현재 매장 ' + (+b.stores || 0).toLocaleString() + '곳 · 검색 결과 ' + r.total.toLocaleString() + '건 중 상호가 맞는 곳</span></div>'
+  if(r.err) h += '<div class="rd-maps-n km-err">일부 조회에 실패했습니다 (' + escHtml(r.err) + ').</div>'
+  if(!hits.length) h += '<div class="rd-maps-n">이 이름으로는 카카오가 내주는 장소가 없습니다. 매장이 없다는 뜻은 아니며, 위의 카카오맵 바로가기로 확인하세요.</div>'
+  else h += '<div id="km-map" class="km-map"></div><div class="km-list">' + hits.slice(0, 12).map(function(d){ return '<div><b>' + escHtml(d.place_name) + '</b><span class="hm-sub"> ' + escHtml(d.road_address_name || d.address_name || '') + '</span></div>' }).join('') + (hits.length > 12 ? '<div class="hm-sub">외 ' + (hits.length - 12).toLocaleString() + '곳</div>' : '') + '</div>'
+  h += '<div class="rd-maps-n">카카오가 외부에 제공하는 장소만 표시되어 카카오맵 화면보다 적을 수 있음 · 분류마다 45건까지만 조회 · 조회 결과는 저장하지 않음</div>'
+  out.innerHTML = h
+  if(hits.length){
+    try{
+      const map = new kakao.maps.Map(document.getElementById('km-map'), { center: new kakao.maps.LatLng(36.4, 127.9), level: 13 }), bounds = new kakao.maps.LatLngBounds(), iw = new kakao.maps.InfoWindow({ removable: true })
+      hits.forEach(function(d){
+        const pos = new kakao.maps.LatLng(+d.y, +d.x), mk = new kakao.maps.Marker({ map: map, position: pos, title: d.place_name })
+        bounds.extend(pos)
+        kakao.maps.event.addListener(mk, 'click', function(){ const el = document.createElement('div'); el.className = 'km-iw'; el.textContent = d.place_name; iw.setContent(el); iw.open(map, mk) })
+      })
+      if(hits.length > 1) map.setBounds(bounds); else { map.setCenter(new kakao.maps.LatLng(+hits[0].y, +hits[0].x)); map.setLevel(5) }
+    }catch(e){ const m = document.getElementById('km-map'); if(m) m.outerHTML = '<div class="rd-maps-n km-err">지도를 그리지 못했습니다. 목록만 표시합니다.</div>' }
+  }
+  done()
+}
+;(function(){
+  const _o = rdOpen
+  rdOpen = async function(no){
+    const out = await _o.apply(this, arguments)
+    const b = RD.rows.find(function(x){ return x.brand_no === no }), box = document.getElementById('rd-mo')
+    if(!b || !box || RD._open !== no || document.getElementById('rd-km')) return out
+    const anchor = box.querySelector('.rd-maps') || box.querySelector('.sr')
+    if(anchor) anchor.insertAdjacentHTML('afterend', kmBox(b))
     return out
   }
 })()
