@@ -645,6 +645,27 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .st-tag.g{background:#E6F4EF;color:#00694D}.st-tag.y{background:#FFF1D6;color:#8A5200}.st-tag.n{background:var(--bg2);color:var(--t2)}
 .st-org{display:inline-block;margin-left:6px;font-size:11px;color:var(--t2);border-bottom:1px dashed var(--b2);cursor:pointer;white-space:nowrap}
 .st-org:hover,.st-org:focus-visible{color:var(--t1)}
+/* 범용상품 확대 실행 도구 (시안) */
+.px-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--hl,#E3E8E6)}
+.px-h{font-size:14px;font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.px-off td{color:var(--t3)}
+.px-new{margin-top:10px}
+.px-new summary{cursor:pointer;font-size:13px;font-weight:700}
+.px-form{display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.px-form .px-wide{flex:1 1 260px}
+.px-form .px-wide input{width:100%}
+.px-err{color:#B3261E;font-size:12px;font-weight:700}
+.px-form .px-err{flex-basis:100%}
+.px-ck{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px}
+.px-fly{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.px-phone{flex:0 0 250px;border:1px solid var(--hl,#E3E8E6);border-radius:16px;overflow:hidden;background:#fff}
+.px-ph-h{background:#00694D;color:#fff;font-size:12px;font-weight:700;padding:8px 12px}
+.px-ph-b{padding:12px;font-size:12px;line-height:1.6;min-height:120px;color:#1C2B26;word-break:keep-all}
+.px-ph-f{margin:0 12px 12px;padding:8px;border-radius:8px;background:#E6F4EF;color:#00694D;font-size:12px;font-weight:700;text-align:center}
+.px-fly-r{flex:1 1 380px;min-width:0}
+.px-fly-r textarea{width:100%}
+.px-dis{opacity:.55;cursor:not-allowed}
+.px-send{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 </style>
 </head>
 <body>
@@ -9556,10 +9577,10 @@ function renderCommon(){
   if(PM.view === 'pri' && typeof pmPriView === 'function'){ el.innerHTML = h + pmPriView() + '</div>'; return }
   h += '<div class="hm-g4">' + tile('월 구매 규모 (추정)', pmN(mkt), '백만원', '상품 ' + items.length + '종', 'n') + tile('당사 납품', pmN(our), '백만원', '점유율 ' + pmP(mkt ? our / mkt * 100 : 0), 'g')
     + tile('미납품 시장', pmN(gap), '백만원', '전체의 ' + pmP(mkt ? gap / mkt * 100 : 0), 'r') + tile('범용상품 미납품', pmN(gGap), '백만원', '범용 ' + gen.length + '종 기준', 'y') + '</div>'
+  h += '<div class="hm-card"><div class="hm-t">미납품 시장<small>분류별 메코차트</small></div>' + pmMekko(cats) + '</div>'
   if(typeof pmPriLinked === 'function') h += pmPriLinked()
   // 상품 마켓맵
   h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">현재 상품 현황 · 상품 마켓맵<small>상품별 구매 구성비와 당사 납품 현황</small></div>' + hmSeg([['all', '전체'], ['gen', '범용만'], ['gap', '미납품 있는 상품']], PM.f, 'pmFilter') + '</div><div id="pm-list"></div></div>'
-  h += '<div class="hm-card"><div class="hm-t">미납품 시장<small>분류별 메코차트</small></div>' + pmMekko(cats) + '</div>'
   // AS-IS → TO-BE : 목표는 점유율(%)이나 증분 매출(백만원) 중 편한 쪽에 넣으면 나머지가 계산됨
   h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">미개척 시장 AS-IS → TO-BE<small>목표 점유율이나 증분 매출 중 한쪽만 넣으면 나머지가 계산됩니다</small></div><div class="hm-sub">범용상품 GP율 ' + PM_GP + '% 가정</div></div>'
     + '<div class="ac-wrap"><table class="ac-tbl pm-tbl"><thead><tr><th>분류</th><th class="num">월 구매 규모</th><th class="num">AS-IS 납품</th><th class="num">AS-IS 점유율</th><th class="num">미개척 금액</th><th>TO-BE 목표 점유율</th><th>증분 매출 목표</th><th class="num">TO-BE 납품</th><th class="num">남는 미개척</th><th class="num">증분 GP</th></tr></thead><tbody>'
@@ -9574,6 +9595,7 @@ function renderCommon(){
     }).join('')
     + '<tr class="pm-sum"><td><b>합계</b></td><td class="num">' + pmN(mkt) + '</td><td class="num">' + pmN(our) + '</td><td class="num">' + pmP(mkt ? our / mkt * 100 : 0) + '</td><td class="num"><b>' + pmN(gap) + '</b></td><td id="pm-tg-sum"></td><td id="pm-am-sum"></td><td class="num" id="pm-to-sum"></td><td class="num" id="pm-lf-sum"></td><td class="num" id="pm-gp-sum"></td></tr></tbody></table></div>'
     + pmStoreBox(gap) + '</div>'
+  if(typeof pmExecCard === 'function') h += '<div id="pm-exec">' + pmExecCard() + '</div>'
   h += mnTaskCard('common', '이번 달 범용상품 과제')
   el.innerHTML = h + '</div>'
   pmList(); pmPaint(); pmStoreSum()
@@ -10101,6 +10123,116 @@ async function kmShow(){
     return out
   }
 })()
+
+// ── 4) 범용상품 확대 실행 도구 (시안 · 예시 자료 · 저장 안 함 · 실제 발송 없음) ──
+//   ① 프로모션: 쿠폰 / 가격 할인 (기한 · 할인율 또는 할인액)  ② 상품별 조건 지정 · OFN 롤링배너 노출 선택  ③ 카카오 메시지 전단지 발송 요청
+function pmDay(n){ const d = new Date(pvToday() + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+const PX = { seq: 10, promos: null, act: {}, queue: [], err: '', bannerMax: 3 }
+const PX_TYPE = { coupon: '쿠폰', price: '가격 할인' }
+const PX_LINKED = [1, 1, 0, 1, 1, 0, 1, 0]            // 예시 가맹점 8곳 중 OFN-카카오 연동 여부 (전단은 연동 매장에만 발송 가능)
+function pxPromos(){
+  if(!PX.promos) PX.promos = [
+    { id: 'p1', name: '범용상품 특가 12% 할인', type: 'price', mode: 'rate', val: 12, from: pmDay(-3), to: pmDay(18), brand: '', desc: '미개척 범용상품 단가 인하 안내' },
+    { id: 'p2', name: '첫 구매 3,000원 할인 쿠폰', type: 'coupon', mode: 'amt', val: 3000, from: pmDay(-5), to: pmDay(25), brand: '', desc: 'OFN에서 사지 않던 상품군 첫 주문 시 1회 적용' },
+    { id: 'p3', name: '카카오 채널 추가 감사 쿠폰 10%', type: 'coupon', mode: 'rate', val: 10, from: pmDay(5), to: pmDay(40), brand: '', desc: '채널 추가와 OFN 연동을 마친 가맹점 1회' },
+    { id: 'p4', name: '지난 분기 포장재 할인', type: 'price', mode: 'rate', val: 5, from: pmDay(-60), to: pmDay(-10), brand: '', desc: '종료된 프로모션 예시' }
+  ]
+  return PX.promos
+}
+function pxState(p){ const t = pvToday(); return t < p.from ? '예정' : t > p.to ? '종료' : '진행 중' }
+function pxBenefit(p){ return p.mode === 'rate' ? p.val + '% 할인' : (+p.val).toLocaleString() + '원 할인' }
+function pxAct(){ return PX.act[PM.brand] || (PX.act[PM.brand] = { promo: {}, banner: {}, flyer: {}, stores: {}, msg: '', edited: false }) }
+// 이 브랜드에 쓸 수 있는 프로모션 (종료된 것 제외)
+function pxUsable(){ return pxPromos().filter(function(p){ return pxState(p) !== '종료' && (!p.brand || p.brand === PM.brand) }) }
+// 실행 대상: 이 브랜드의 범용 미개척 상품 상위 6개
+function pxItems(){ return pmItems().filter(function(x){ return !x.excl && x.gap > 0 }).sort(function(a, b){ return b.gap - a.gap }).slice(0, 6) }
+function pxMsgAuto(){
+  const a = pxAct(), items = pxItems().filter(function(x){ return a.flyer[x.item] })
+  const lines = items.map(function(x){ const p = pxPromos().find(function(q){ return q.id === a.promo[x.item] && pxState(q) !== '종료' }); return '· ' + x.item + (p ? ' — ' + pxBenefit(p) + ' (~' + p.to.slice(5).replace('-', '/') + ')' : '') })
+  return '[CJ프레시웨이] ' + PM.brand.replace(/^예시\s*/, '') + ' 가맹점 사장님께 이번 주 추천 상품을 안내드립니다.\n' + (lines.length ? lines.join('\n') : '· (전단에 넣을 상품을 고르세요)') + '\nOFN에서 바로 주문하실 수 있습니다.'
+}
+function pmExecCard(){
+  const a = pxAct(), items = pxItems(), use = pxUsable(), all = pxPromos(), nb = Object.keys(a.banner).length
+  const tag = function(st){ return '<span class="hm-tag ' + (st === '진행 중' ? 'g' : st === '예정' ? 'y' : 'n') + '">' + st + '</span>' }
+  let h = '<div class="hm-card" id="px-card"><div class="hm-sb"><div class="hm-t">범용상품 확대 실행 도구<small>프로모션 · OFN 롤링배너 · 카카오 메시지 전단지</small></div><span class="hm-tag n">시안 · 예시 자료</span></div>'
+    + '<div class="hm-info pm-demo"><b>시안 화면입니다.</b> 여기서 만든 프로모션과 선택은 저장되지 않으며, 실제 쿠폰 발급 · 배너 노출 · 메시지 발송은 일어나지 않습니다.</div>'
+  // ① 프로모션
+  h += '<div class="px-sec"><div class="px-h">① 프로모션 <span class="hm-sub">쿠폰 · 가격 할인의 기한과 할인율(또는 할인액)을 정합니다</span></div>'
+    + '<div class="ac-wrap"><table class="ac-tbl pm-tbl" id="px-promos"><thead><tr><th>이름</th><th>유형</th><th>혜택</th><th>기간</th><th>적용 브랜드</th><th>상태</th><th></th></tr></thead><tbody>'
+    + all.map(function(p){ const st = pxState(p), dd = Math.round((new Date(p.to + 'T00:00:00') - new Date(pvToday() + 'T00:00:00')) / 864e5)
+      return '<tr' + (st === '종료' ? ' class="px-off"' : '') + '><td><b>' + hmE(p.name) + '</b>' + (p.desc ? '<div class="ac-sub">' + hmE(p.desc) + '</div>' : '') + '</td><td>' + PX_TYPE[p.type] + '</td><td class="num"><b>' + pxBenefit(p) + '</b></td>'
+        + '<td>' + hmE(p.from) + ' ~ ' + hmE(p.to) + (st === '진행 중' ? '<div class="ac-sub">' + (dd === 0 ? '오늘 종료' : dd + '일 남음') + '</div>' : '') + '</td><td>' + (p.brand ? hmE(p.brand) : '전체') + '</td><td>' + tag(st) + '</td>'
+        + '<td><button type="button" class="hm-btn n sm" aria-label="' + hmE(p.name) + ' 삭제" onclick="pxPromoDel(\'' + p.id + '\')">삭제</button></td></tr>' }).join('')
+    + '</tbody></table></div>'
+    + '<details class="px-new"' + (PX.err ? ' open' : '') + '><summary>새 프로모션 만들기</summary><div class="px-form">'
+    + '<label class="rs-f"><span class="hm-lbl">이름</span><input class="hm-in" id="px-name" maxlength="40" placeholder="예: 식용유 특가 10% 할인"></label>'
+    + '<label class="rs-f"><span class="hm-lbl">유형</span><select class="hm-sel" id="px-type"><option value="price">가격 할인</option><option value="coupon">쿠폰</option></select></label>'
+    + '<label class="rs-f"><span class="hm-lbl">할인 방식</span><select class="hm-sel" id="px-mode" onchange="pxModeHint()"><option value="rate">할인율 (%)</option><option value="amt">할인액 (원)</option></select></label>'
+    + '<label class="rs-f"><span class="hm-lbl" id="px-val-l">할인율 (%)</span><input class="hm-in" id="px-val" type="number" min="1" step="1" inputmode="decimal" style="width:110px"></label>'
+    + '<label class="rs-f"><span class="hm-lbl">시작일</span><input class="hm-in" id="px-from" type="date" value="' + pvToday() + '"></label>'
+    + '<label class="rs-f"><span class="hm-lbl">종료일</span><input class="hm-in" id="px-to" type="date" value="' + pmDay(14) + '"></label>'
+    + '<label class="rs-f"><span class="hm-lbl">적용 브랜드</span><select class="hm-sel" id="px-brand"><option value="">전체 브랜드</option><option value="' + hmE(PM.brand) + '">' + hmE(PM.brand) + '만</option></select></label>'
+    + '<label class="rs-f px-wide"><span class="hm-lbl">설명 · 조건</span><input class="hm-in" id="px-desc" maxlength="80" placeholder="예: 첫 주문 1회, 박스 단위"></label>'
+    + '<button type="button" class="hm-btn sm" onclick="pxPromoAdd()">프로모션 만들기</button>'
+    + (PX.err ? '<div class="px-err" role="alert">' + hmE(PX.err) + '</div>' : '') + '</div></details></div>'
+  // ② 상품별 조건 · 롤링배너 · 전단
+  h += '<div class="px-sec"><div class="px-h">② 상품별 실행 선택 <span class="hm-sub">이 브랜드의 범용 미개척 상위 ' + items.length + '개 상품 · OFN 롤링배너는 담당 MA가 노출 여부를 고릅니다 (최대 ' + PX.bannerMax + '개)</span></div>'
+    + '<div class="ac-wrap"><table class="ac-tbl pm-tbl" id="px-items"><thead><tr><th>상품</th><th class="num">미개척 금액</th><th>적용할 프로모션</th><th>OFN 롤링배너 노출</th><th>전단지에 포함</th></tr></thead><tbody>'
+    + items.map(function(x, i){
+      const cur = a.promo[x.item] || ''
+      return '<tr><td><b>' + hmE(x.item) + '</b>' + (x.grp && pmIsPri(x.grp) ? ' <span class="hm-tag y">우선</span>' : '') + '<div class="ac-sub">' + x.cat + '</div></td><td class="num"><b>' + pmN(x.gap) + '</b></td>'
+        + '<td><select class="hm-sel" aria-label="' + hmE(x.item) + ' 프로모션" onchange="pxSet(' + i + ',\'promo\',this.value)"><option value="">적용 안 함</option>' + use.map(function(p){ return '<option value="' + p.id + '"' + (cur === p.id ? ' selected' : '') + '>' + hmE(p.name) + ' (' + pxState(p) + ')</option>' }).join('') + '</select></td>'
+        + '<td><label class="px-ck"><input type="checkbox"' + (a.banner[x.item] ? ' checked' : '') + ' onchange="pxSet(' + i + ',\'banner\',this.checked)"> 노출</label></td>'
+        + '<td><label class="px-ck"><input type="checkbox"' + (a.flyer[x.item] ? ' checked' : '') + ' onchange="pxSet(' + i + ',\'flyer\',this.checked)"> 포함</label></td></tr>' }).join('')
+    + '</tbody></table></div><div class="hm-sub" id="px-banner-sum">롤링배너 노출 선택 ' + nb + ' / ' + PX.bannerMax + '개' + (nb ? ' — ' + Object.keys(a.banner).map(hmE).join(', ') : '') + '</div></div>'
+  // ③ 전단지 발송
+  const sel = Object.keys(a.stores).length, nf = Object.keys(a.flyer).length
+  h += '<div class="px-sec"><div class="px-h">③ 카카오 메시지 전단지 <span class="hm-sub">전단지는 OFN과 카카오가 연동된 가맹점에만 보낼 수 있습니다</span></div><div class="px-fly">'
+    + '<div class="px-phone" aria-label="전단지 미리 보기"><div class="px-ph-h">CJ프레시웨이 OFN</div><div class="px-ph-b" id="px-prev">' + hmE(a.edited ? a.msg : pxMsgAuto()).replace(/\n/g, '<br>') + '</div><div class="px-ph-f">OFN에서 주문하기</div></div>'
+    + '<div class="px-fly-r"><label class="rs-f"><span class="hm-lbl">메시지 문구</span><textarea class="hm-in" id="px-msg" rows="6" oninput="pxMsg(this.value)">' + hmE(a.edited ? a.msg : pxMsgAuto()) + '</textarea></label>'
+    + '<div class="hm-lbl" style="margin-top:8px">받는 가맹점</div><div class="pm-st-list">'
+    + PM_STORE_NM.map(function(nm, i){ const ok = PX_LINKED[i]
+      return '<label class="pm-st-i' + (ok ? '' : ' px-dis') + '"><input type="checkbox" id="px-st-' + i + '"' + (a.stores[i] ? ' checked' : '') + (ok ? '' : ' disabled') + ' onchange="pxStore(' + i + ',this.checked)"><span><b>예시 가맹점 ' + (i + 1) + '</b> · ' + nm + '</span><span class="hm-tag ' + (ok ? 'g' : 'n') + '">' + (ok ? '연동' : '미연동') + '</span></label>' }).join('')
+    + '</div><div class="px-send"><button type="button" class="hm-btn sm" id="px-send" onclick="pxSend()">전단지 발송 요청</button><span class="hm-sub" id="px-send-sum">상품 ' + nf + '개 · 가맹점 ' + sel + '곳 선택</span></div></div></div>'
+    + '<div class="ac-wrap" style="margin-top:10px"><table class="ac-tbl pm-tbl" id="px-queue"><thead><tr><th>요청 시각</th><th>브랜드</th><th class="num">상품</th><th class="num">가맹점</th><th>요청자</th><th>상태</th></tr></thead><tbody>'
+    + (PX.queue.length ? PX.queue.map(function(q){ return '<tr><td>' + hmE(q.at) + '</td><td>' + hmE(q.brand) + '</td><td class="num">' + q.items + '</td><td class="num">' + q.stores + '</td><td>' + hmE(q.by) + '</td><td><span class="hm-tag y">요청됨 · 전송 안 함</span></td></tr>' }).join('')
+                       : '<tr><td colspan="6"><span class="hm-sub">발송 요청이 없습니다. 요청하면 이 목록에 쌓이며, 실제 전송은 발송 연동이 붙은 뒤에 이루어집니다.</span></td></tr>')
+    + '</tbody></table></div></div>'
+  return h + '</div>'
+}
+function pxDraw(){ const e = document.getElementById('pm-exec'); if(e) e.innerHTML = pmExecCard() }
+function pxModeHint(){ const m = document.getElementById('px-mode'), l = document.getElementById('px-val-l'); if(m && l) l.textContent = m.value === 'rate' ? '할인율 (%)' : '할인액 (원)' }
+function pxPromoAdd(){
+  const g = function(id){ const e = document.getElementById(id); return e ? String(e.value).trim() : '' }
+  const name = g('px-name'), mode = g('px-mode'), val = Number(g('px-val')), from = g('px-from'), to = g('px-to')
+  PX.err = !name ? '이름을 입력하세요.' : !isFinite(val) || val <= 0 ? '할인 값을 입력하세요.' : mode === 'rate' && val > 90 ? '할인율은 90% 이하로 입력하세요.' : !from || !to ? '시작일과 종료일을 입력하세요.' : from > to ? '종료일이 시작일보다 빠릅니다.' : ''
+  if(PX.err){ const keep = { 'px-name': name, 'px-type': g('px-type'), 'px-mode': mode, 'px-val': g('px-val'), 'px-from': from, 'px-to': to, 'px-brand': g('px-brand'), 'px-desc': g('px-desc') }; pxDraw(); Object.keys(keep).forEach(function(k){ const e = document.getElementById(k); if(e) e.value = keep[k] }); pxModeHint(); return }
+  pxPromos().unshift({ id: 'n' + (++PX.seq), name: name, type: g('px-type') === 'coupon' ? 'coupon' : 'price', mode: mode === 'amt' ? 'amt' : 'rate', val: mode === 'amt' ? Math.round(val) : Math.round(val * 10) / 10, from: from, to: to, brand: g('px-brand'), desc: g('px-desc') })
+  pxDraw()
+}
+function pxPromoDel(id){
+  PX.promos = pxPromos().filter(function(p){ return p.id !== id })
+  Object.keys(PX.act).forEach(function(b){ const m = PX.act[b].promo; Object.keys(m).forEach(function(k){ if(m[k] === id) delete m[k] }) })
+  PX.err = ''; pxDraw()
+}
+function pxSet(i, kind, v){
+  const a = pxAct(), x = pxItems()[i]; if(!x) return
+  if(kind === 'promo'){ if(v) a.promo[x.item] = v; else delete a.promo[x.item] }
+  else if(v){
+    if(kind === 'banner' && !a.banner[x.item] && Object.keys(a.banner).length >= PX.bannerMax){ PX.err = ''; pxDraw(); const s = document.getElementById('px-banner-sum'); if(s) s.innerHTML += ' <b class="px-err">롤링배너는 브랜드당 ' + PX.bannerMax + '개까지 고를 수 있습니다.</b>'; return }
+    a[kind][x.item] = 1
+  } else delete a[kind][x.item]
+  PX.err = ''; pxDraw()
+}
+function pxMsg(v){ const a = pxAct(); a.msg = v; a.edited = true; const p = document.getElementById('px-prev'); if(p) p.innerHTML = hmE(v).replace(/\n/g, '<br>') }
+function pxStore(i, on){ const a = pxAct(); if(on && PX_LINKED[i]) a.stores[i] = 1; else delete a.stores[i]; const s = document.getElementById('px-send-sum'); if(s) s.textContent = '상품 ' + Object.keys(a.flyer).length + '개 · 가맹점 ' + Object.keys(a.stores).length + '곳 선택' }
+function pxSend(){
+  const a = pxAct(), nf = Object.keys(a.flyer).length, ns = Object.keys(a.stores).length, s = document.getElementById('px-send-sum')
+  if(!nf || !ns){ if(s) s.innerHTML = '<b class="px-err">' + (!nf ? '전단지에 넣을 상품을 ②에서 고르세요.' : '받는 가맹점을 고르세요.') + '</b>'; return }
+  const d = new Date()
+  PX.queue.unshift({ at: pvToday() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), brand: PM.brand, items: nf, stores: ns, by: (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.ma_name || CURRENT_USER.name)) || '' })
+  a.stores = {}; pxDraw()
+}
 
 function setupRealtime(){
   sb.channel('tm-realtime')
