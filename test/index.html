@@ -666,6 +666,46 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .px-fly-r textarea{width:100%}
 .px-dis{opacity:.55;cursor:not-allowed}
 .px-send{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+/* 연락 여부 (레이더 · 홈 외식 트렌드) */
+.bdg.ct-y{background:var(--bgs);color:var(--ts);font-weight:700}
+.bdg.ct-n{background:var(--bg2);color:var(--t3)}
+.hm-rd-ct{width:176px;flex-shrink:0;min-width:0;display:flex}
+.hm-rd-ct .ct-t,.hm-t3row .ct-t{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.hm-rd-row{flex-wrap:wrap}.hm-rd-ct{order:9;width:100%;padding-left:36px}}
+.rd-ct{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--b3);border-radius:8px;background:var(--bg2)}
+.rd-ct-h{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px}
+.rd-ct-r{display:flex;gap:10px;align-items:baseline;font-size:12px;padding:5px 0;border-top:1px solid var(--b3)}
+.rd-ct-r .d{width:82px;flex-shrink:0;color:var(--t2)}
+.rd-ct-r .t{color:var(--t2)}
+.rd-ct-r .r{margin-left:auto;color:var(--t2);white-space:nowrap}
+.rd-ct-s{font-size:11px;color:var(--t2);line-height:1.6;padding-top:5px}
+/* 직급별 권한 설정 (권한·승인) */
+.tp-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tp-desc{font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:4px}
+.tp-sec{font-size:13px;font-weight:700;margin:16px 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tp-sec span{font-size:12px;font-weight:400;color:var(--t2)}
+.tp-wrap{overflow-x:auto}
+.tp-tbl{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+.tp-tbl thead th{padding:7px 4px;border-bottom:1px solid var(--b3);color:var(--t2);font-weight:500;font-size:11px;text-align:center;white-space:nowrap}
+.tp-tbl thead th:first-child{text-align:left;padding-left:8px}
+.tp-tbl tbody th{text-align:left;padding:7px 8px;font-weight:400;border-bottom:1px solid var(--b3);min-width:200px}
+.tp-tbl tbody td{text-align:center;padding:5px 4px;border-bottom:1px solid var(--b3)}
+.tp-tbl tbody td.chg{background:var(--bgw)}
+.tp-tbl input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#00694D}
+.tp-tbl input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
+.tp-l{font-weight:700;color:var(--t1)}
+.tp-n{display:block;font-size:11px;color:var(--t2);margin-top:1px}
+.tp-q{white-space:nowrap}
+.tp-q .btn{margin-left:4px}
+.tp-fx{font-size:11px;color:var(--t3)}
+.tp-fix{margin-top:14px;font-size:12px}
+.tp-fix summary{cursor:pointer;font-weight:700;font-size:13px}
+.tp-fixt{min-width:0;margin-top:6px}
+.tp-fixt tbody th{width:38%;font-weight:700}
+.tp-fixt tbody td{text-align:left;color:var(--t2);line-height:1.6}
+.tp-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+#tp-chg{font-size:12px;color:var(--t2);margin-right:auto}
+#tp-chg.on{color:var(--tw);font-weight:700}
 </style>
 </head>
 <body>
@@ -1859,14 +1899,27 @@ async function loadConfigSnapshot(){
   }catch(e){ console.error('설정 스냅샷 로드 실패', e) }
 }
 
+// 한 표를 끝까지 읽기 (1,000행씩). 중간에 오류가 나면 일부만 쓰지 않고 오류로 돌려줌
+async function fetchAllRows(table, orders){
+  let out = []
+  for(let from = 0, i = 0; i < 300; i++, from += 1000){
+    let q = sb.from(table).select('*')
+    ;(orders || []).forEach(function(o){ q = q.order(o[0], { ascending: !!o[1] }) })
+    const res = await q.range(from, from + 999)
+    if(res.error) return { data: null, error: res.error }
+    out = out.concat(res.data || [])
+    if(!res.data || res.data.length < 1000) break
+  }
+  return { data: out, error: null }
+}
 async function loadAll(){
   setSyncBadge('loading','불러오는 중...')
   try{
     await loadConfigSnapshot()   // 모든 사용자가 관리자 조직을 공유하도록 먼저 로드
     // logs, quotas는 병렬 로드
     const [logsRes, quotasRes] = await Promise.all([
-      sb.from('tm_logs').select('*').order('log_date',{ascending:false}),
-      sb.from('ma_quotas').select('*')
+      fetchAllRows('tm_logs', [['log_date', false], ['id', true]]),
+      fetchAllRows('ma_quotas', [['id', true]])
     ])
     if(logsRes.error||quotasRes.error) throw new Error('조회 오류')
 
@@ -1904,6 +1957,7 @@ async function loadAll(){
     console.log('[DB] 완료:', allDb.length+'건')
 
     CACHE.logs = logsRes.data || []
+    CACHE.logsFull = true   // 끝까지 읽음 (hm_ct 가 따로 읽지 않도록)
     CACHE.quotas = quotasRes.data || []
     CACHE.db = allDb
     // phase 자동 계산: 10개↑=1차, 5~9=2차, 4개↓=3차 (DB에 저장된 값 우선)
@@ -6908,6 +6962,9 @@ function hmMonday(ds){ const d = new Date(ds + 'T00:00:00').getDay(); return hmA
 function hmPrevYM(ym, n){ const p = ym.split('-').map(Number), d = new Date(p[0], p[1] - 1 - n, 1); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') }
 function hmCanJudge(){ const r = CURRENT_USER && CURRENT_USER.role; return r === 'support_lead' || r === 'division_head' || r === 'admin' }
 function hmPct(a, b){ return b > 0 ? Math.round(a / b * 100) : 0 }
+// 메뉴 노출 설정(권한·승인 탭)과 연결: 가려진 메뉴에 딸린 홈 화면 요소(과제 카드 · 기록 칸 · 현황 · 바로가기)도 함께 숨김
+const HM_GATE = { act:'tab_act', visit:'tab_partner', common:'tab_common', exclusive:'tab_excl', acct:'tab_acct', tmlog:'tab_tmlog', trend:'home_trend' }
+function hmOn(id){ const k = HM_GATE[id]; return !k || typeof tabOn !== 'function' || tabOn(k) }
 
 // 계산용 색인: 구성원→팀·사업부, 구성원|날짜→TM 건수·할당량
 function hmCtx(){
@@ -6990,11 +7047,11 @@ async function hmRefresh(){ try{ await hmLoad(true) }catch(e){ console.warn('첫
 function hmHome(){
   const el = document.getElementById('hm-home'); if(!el) return
   if(!isLoggedIn()){ el.innerHTML = ''; el.dataset.k = ''; HM.formKey = ''; return }
-  if(!PV.loaded && !PV.loading && !PV.err) pvLoad().then(hmHome).catch(function(e){ console.warn('협력사 데이터 로드 실패', e); hmHome() })
+  if(hmOn('visit') && !PV.loaded && !PV.loading && !PV.err) pvLoad().then(hmHome).catch(function(e){ console.warn('협력사 데이터 로드 실패', e); hmHome() })
   if(!HM.loaded && !HM.loading && !HM.err) hmLoad().then(hmHome).catch(function(e){ HM.err = String(e && e.message || e); console.warn('과제·트렌드 로드 실패', e); hmHome() })
   if(!RD.loaded && !RD.loading && !HM.rdErr) rdLoad().then(function(){ hmDrawRadar(); hmDrawTrend(); if(typeof hmDrawBrief === 'function') hmDrawBrief() }).catch(function(e){ HM.rdErr = String(e && e.message || e); hmDrawRadar() })
-  if(typeof arLoad === 'function' && !AR.loaded && !AR.loading && !AR.err) arLoad().then(hmHome).catch(function(e){ console.warn('활동일보 로드 실패', e); hmHome() })
-  if(typeof acLoad === 'function' && !AC.loaded && !AC.loading && !AC.err) acLoad().then(hmHome).catch(function(e){ console.warn('거래처 로드 실패', e); hmHome() })
+  if(hmOn('act') && typeof arLoad === 'function' && !AR.loaded && !AR.loading && !AR.err) arLoad().then(hmHome).catch(function(e){ console.warn('활동일보 로드 실패', e); hmHome() })
+  if(hmOn('acct') && typeof acLoad === 'function' && !AC.loaded && !AC.loading && !AC.err) acLoad().then(hmHome).catch(function(e){ console.warn('거래처 로드 실패', e); hmHome() })
   const me = pvMe(), mem = pvIsMember(me), mgr = isLeader()
   if(HM._who !== me + '|' + CURRENT_USER.role){ HM._who = me + '|' + CURRENT_USER.role; HM.view = ''; HM.team = 'all' }
   if(!HM.view || (HM.view === 'mgr' && !mgr) || (HM.view === 'me' && mgr && !mem)) HM.view = mgr ? 'mgr' : 'me'
@@ -7050,7 +7107,7 @@ function hmMine(){
     else { const has = !!(t.result || t.stage); out.push({ id:k, name:HM_KIND[k], cycle:'월 1건', pct:has ? 50 : 10, color:'#F59F00', num:has ? '50%' : '10%', tag:has ? '진행 중' : '시작 전', tone:'y', target:hmE(t.title) + more, note:has ? '진행 단계: ' + hmE(t.stage || '—') : '수행 후 목적과 결과를 기록하세요.', cta:cta, btn:'y', st:has ? 'doing' : 'todo' }) }
   })
   if(typeof acHomeCard === 'function') out.push(acHomeCard(me))   // 거래처·재계약
-  return out
+  return out.filter(function(x){ return hmOn(x.id) })
 }
 function hmMyTasks(kind){ const me = pvMe(), ym = pvYM(); return HM.tasks.filter(function(t){ return t.ma_name === me && t.task_month === ym && t.kind === kind }) }
 
@@ -7082,6 +7139,7 @@ function hmTask(id, scroll){
 // ── 오늘의 기록 (과제 카드와 연동) ──
 function hmDrawForm(force){
   const el = document.getElementById('hm-form'); if(!el) return
+  if(!hmOn(HM.task)) HM.task = 'tm'
   const me = pvMe(), today = pvToday(), ym = pvYM()
   let key = HM.task + '|' + today + '|', body = ''
   if(HM.task === 'tm'){
@@ -7106,7 +7164,7 @@ function hmDrawForm(force){
     body = hmFormTask(HM.task, list)
   }
   HM.formKey = key
-  const tabs = [['tm','TM'],['act','활동일보'],['visit','협력사 방문'],['common','범용상품'],['exclusive','전용상품']].map(function(t){
+  const tabs = [['tm','TM'],['act','활동일보'],['visit','협력사 방문'],['common','범용상품'],['exclusive','전용상품']].filter(function(t){ return hmOn(t[0]) }).map(function(t){
     const on = t[0] === HM.task
     return '<button type="button" class="hm-tab' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="hmTask(\'' + t[0] + '\')">' + t[1] + '</button>'
   }).join('')
@@ -7241,10 +7299,10 @@ function hmDrawLogs(){
   const el = document.getElementById('hm-logs'); if(!el) return
   const me = pvMe(), rows = []
   CACHE.logs.forEach(function(l){ if(l.ma_name === me) rows.push({ d:l.log_date || '', k:'TM', tone:'r', who:l.company, text:[l.call_result, l.consult_result].filter(Boolean).join(' · ') + (l.consult_detail ? ' · ' + l.consult_detail : '') }) })
-  if(PV.loaded) PV.visits.forEach(function(v){ if(v.ma_name === me) rows.push({ d:v.visit_date || '', k:'방문', tone:'b', who:v.partner_name, text:[v.visit_type, v.purpose].filter(Boolean).join(' · ') + (v.detail ? ' · ' + v.detail : '') }) })
-  HM.tasks.forEach(function(t){ if(t.ma_name === me) (Array.isArray(t.logs) ? t.logs : []).forEach(function(g){ rows.push({ d:String(g.at || '').slice(0,10), k:HM_KSHORT[t.kind], tone:t.kind === 'common' ? 'y' : 'g', who:t.title, text:[g.submit ? '완료 판정 요청' : '', g.stage, g.text].filter(Boolean).join(' · ') }) }) })
+  if(PV.loaded && hmOn('visit')) PV.visits.forEach(function(v){ if(v.ma_name === me) rows.push({ d:v.visit_date || '', k:'방문', tone:'b', who:v.partner_name, text:[v.visit_type, v.purpose].filter(Boolean).join(' · ') + (v.detail ? ' · ' + v.detail : '') }) })
+  HM.tasks.forEach(function(t){ if(t.ma_name === me && hmOn(t.kind)) (Array.isArray(t.logs) ? t.logs : []).forEach(function(g){ rows.push({ d:String(g.at || '').slice(0,10), k:HM_KSHORT[t.kind], tone:t.kind === 'common' ? 'y' : 'g', who:t.title, text:[g.submit ? '완료 판정 요청' : '', g.stage, g.text].filter(Boolean).join(' · ') }) }) })
   rows.sort(function(a, b){ return a.d < b.d ? 1 : a.d > b.d ? -1 : 0 })
-  el.innerHTML = '<div class="hm-sb"><div class="hm-t">최근 내 기록</div><button type="button" class="hm-btn o sm" onclick="showTab(\'tmlog\')">TM 내역 전체</button></div>'
+  el.innerHTML = '<div class="hm-sb"><div class="hm-t">최근 내 기록</div>' + (hmOn('tmlog') ? '<button type="button" class="hm-btn o sm" onclick="showTab(\'tmlog\')">TM 내역 전체</button>' : '') + '</div>'
     + (rows.length ? '<div>' + rows.slice(0, 6).map(function(r){
         return '<div class="hm-log"><div style="display:flex;align-items:center;gap:8px;font-size:14px"><span class="hm-tag ' + r.tone + '">' + r.k + '</span><b class="hm-el">' + hmE(r.who || '—') + '</b><span class="hm-sub" style="margin-left:auto;flex-shrink:0">' + pvMD(r.d) + '</span></div>'
           + '<div class="hm-sub" style="font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + hmE(r.text) + '</div></div>'
@@ -7264,17 +7322,19 @@ function hmDrawMonth(){
     if(ds === today) return '<div style="height:18%;background:#F59F00" title="' + pvMD(ds) + ' 아직 기록 없음"></div>'
     t++; return '<div style="height:18%;background:#FF6B4A" title="' + pvMD(ds) + ' 미수행"></div>'
   }).join('')
+  const mNames = [['visit','방문'],['common','범용'],['exclusive','전용']].filter(function(x){ return hmOn(x[0]) }).map(function(x){ return x[1] }).join('·')
   const mine = hmMine().slice(1), mDone = mine.filter(function(x){ return x.st === 'done' }).length, mAll = mine.filter(function(x){ return x.tag !== '과제 없음' && x.tag !== '확인 불가' && x.tag !== '불러오는 중' }).length
   el.innerHTML = '<div class="hm-t">' + (+ym.slice(5)) + '월 내 수행</div><div class="hm-days">' + bars + '</div>'
     + '<div class="hm-leg"><span><i style="background:var(--hb)"></i>수행</span><span><i style="background:#FF6B4A"></i>미수행</span><span><i style="background:#F59F00"></i>오늘 미기록</span><span><i style="background:var(--hbd)"></i>휴무·남은 날</span></div>'
-    + '<div style="border-top:1px solid var(--hl);padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px">'
+    + '<div style="border-top:1px solid var(--hl);padding-top:12px;display:grid;grid-template-columns:' + (mNames ? '1fr 1fr' : '1fr') + ';gap:12px">'
     + '<div><div class="hm-sub">TM 수행률</div><div class="hm-big">' + hmPct(d, t) + '%</div><div class="hm-sub">' + d + ' / ' + t + ' 영업일</div></div>'
-    + '<div><div class="hm-sub">월 과제</div><div class="hm-big">' + mDone + ' / ' + mAll + '</div><div class="hm-sub">방문·범용·전용</div></div></div>'
+    + (mNames ? '<div><div class="hm-sub">월 과제</div><div class="hm-big">' + mDone + ' / ' + mAll + '</div><div class="hm-sub">' + mNames + '</div></div>' : '') + '</div>'
 }
 
 // ══════════ 네이버 외식 트렌드 ══════════
 function hmDrawTrend(){
   const el = document.getElementById('hm-trend'); if(!el) return
+  if(!hmOn('trend')){ el.innerHTML = ''; return }   // 권한·승인에서 '홈 · 외식 트렌드'를 끈 직급
   if(HM.t3 && HM.t3.ok && typeof hmDrawTrend3 === 'function'){ hmDrawTrend3(); return }   // 새 지표가 있으면 v3 화면
   const kinds = [['ingredient','떠오르는 소재','식재료 · 원료','r'],['brand','떠오르는 브랜드','프랜차이즈','y'],['menu','떠오르는 메뉴','메뉴 · 카테고리','g']]
   const byNo = {}; if(RD.loaded) RD.rows.forEach(function(b){ byNo[b.brand_no] = b })
@@ -7385,7 +7445,7 @@ function hmDrawRadar(){
     const lo = HM.rdSize === 's' ? 1 : HM.rdSize === 'm' ? 6 : HM.rdSize === 'x' ? 101 : 21, hi = HM.rdSize === 's' ? 5 : HM.rdSize === 'm' ? 20 : HM.rdSize === 'x' ? Infinity : 100
     const rows = RD.rows.filter(function(b){ return !b.ftc_deleted && (b.stores || 0) >= lo && (b.stores || 0) <= hi }).map(function(b){
       const net = days === 30 ? b.net30 : b.net90, base = (b.stores || 0) - net
-      return { name:b.name, stores:b.stores || 0, net:net, op:(days === 30 ? b.open30 : b.open90) || 0, cl:(days === 30 ? b.close30 : b.close90) || 0, fresh: base <= 0, rate: base > 0 ? net / base * 100 : 0 }
+      return { b:b, name:b.name, stores:b.stores || 0, net:net, op:(days === 30 ? b.open30 : b.open90) || 0, cl:(days === 30 ? b.close30 : b.close90) || 0, fresh: base <= 0, rate: base > 0 ? net / base * 100 : 0 }
     }).filter(function(r){ return r.net > 0 })
     rows.sort(function(a, b){ return cnt ? (b.net - a.net || b.stores - a.stores) : ((b.fresh - a.fresh) || (a.fresh ? b.net - a.net : b.rate - a.rate) || b.net - a.net) })
     const top = rows.slice(0, HM.rdMore ? 10 : 5)
@@ -7393,8 +7453,9 @@ function hmDrawRadar(){
     const sum = top.reduce(function(a, r){ a.o += r.op; a.c += r.cl; a.n += r.net; return a }, { o:0, c:0, n:0 })
     body = top.length ? '<div style="display:flex;flex-direction:column;gap:11px">' + top.map(function(r, i){
       const v = cnt ? r.net : r.rate, w = r.fresh && !cnt ? 100 : Math.min(100, Math.max(5, Math.round(v / max * 100)))
-      return '<div style="display:flex;align-items:center;gap:12px"><span class="hm-rk' + (i < 3 ? ' t' : '') + '">' + (i + 1) + '</span>'
+      return '<div class="hm-rd-row" style="display:flex;align-items:center;gap:12px"><span class="hm-rk' + (i < 3 ? ' t' : '') + '">' + (i + 1) + '</span>'
         + '<div class="hm-rd-nm"><a class="hm-el hm-rd-a" href="https://search.naver.com/search.naver?ie=UTF-8&amp;query=' + encodeURIComponent(r.name) + '&amp;sm=chr_hty" target="_blank" rel="noopener noreferrer" title="' + hmE(r.name) + ' · 네이버 검색 (새 창)">' + hmE(r.name) + '</a><div class="hm-sub">현재 ' + r.stores.toLocaleString() + '곳</div></div>'
+        + (typeof ctHm === 'function' ? '<div class="hm-rd-ct">' + ctHm(ctBrand(r.b)) + '</div>' : '')
         + '<div class="hm-track"><div style="width:' + w + '%;' + (cnt ? '' : 'background:#12B886') + '"></div></div>'
         + '<div class="hm-rd-oc"><span class="o">개점 +' + r.op.toLocaleString() + '</span><span class="c">폐점 −' + r.cl.toLocaleString() + '</span></div>'
         + '<div class="hm-rd-v"><div style="font-size:14px;font-weight:700">' + (cnt ? '+' + r.net + '곳' : (r.fresh ? '신규' : '+' + (r.rate >= 100 ? Math.round(r.rate) : r.rate.toFixed(1)) + '%')) + '</div><div class="hm-sub">' + (cnt ? '순증' : '순증 +' + r.net + '곳') + '</div></div></div>'
@@ -7462,11 +7523,11 @@ function hmDrawMgr(){
   const nC = scope.filter(function(m){ return taskDone(m, 'common') }).length, nX = scope.filter(function(m){ return taskDone(m, 'exclusive') }).length
   const kpi = function(name, cyc, pct, sub, color){ return '<div class="hm-card" style="flex-direction:row;align-items:center;gap:14px">' + hmDonut(pct, color, pct + '%', 80) + '<div style="min-width:0"><div class="hm-sub">' + cyc + '</div><div style="font-size:17px;font-weight:700">' + name + '</div><div class="hm-sub">' + sub + '</div></div></div>' }
   h += '<div class="hm-g4 hm-g6">' + kpi('TM', '매일 1건 · ' + pname, hmPct(tm.d, tm.t), '수행 ' + tm.d + ' / 대상 ' + tm.t, '#2457F5')
-    + (typeof arMgrKpi === 'function' ? arMgrKpi(scope) : '')
-    + kpi('협력사 방문', '월 1건 · 이번 달', hmPct(nV, scope.length), PV.loaded ? '완료 ' + nV + ' / ' + scope.length + '명' : '불러오는 중', '#12B886')
-    + kpi('범용상품 개선', '월 1건 · 이번 달', hmPct(nC, scope.length), '완료 ' + nC + ' / ' + scope.length + '명', '#F59F00')
-    + kpi('전용상품', '월 1건 · 이번 달', hmPct(nX, scope.length), '완료 ' + nX + ' / ' + scope.length + '명', '#FF6B4A')
-    + (typeof acMgrKpi === 'function' ? acMgrKpi(scope) : '') + '</div>'
+    + (hmOn('act') && typeof arMgrKpi === 'function' ? arMgrKpi(scope) : '')
+    + (hmOn('visit') ? kpi('협력사 방문', '월 1건 · 이번 달', hmPct(nV, scope.length), PV.loaded ? '완료 ' + nV + ' / ' + scope.length + '명' : '불러오는 중', '#12B886') : '')
+    + (hmOn('common') ? kpi('범용상품 개선', '월 1건 · 이번 달', hmPct(nC, scope.length), '완료 ' + nC + ' / ' + scope.length + '명', '#F59F00') : '')
+    + (hmOn('exclusive') ? kpi('전용상품', '월 1건 · 이번 달', hmPct(nX, scope.length), '완료 ' + nX + ' / ' + scope.length + '명', '#FF6B4A') : '')
+    + (hmOn('acct') && typeof acMgrKpi === 'function' ? acMgrKpi(scope) : '') + '</div>'
 
   // 2) 팀별 막대 + 추이
   const bar = function(name, list, color){ const r = hmSum(c, list, pdays), p = hmPct(r.d, r.t); return '<div style="display:flex;align-items:center;gap:12px"><div style="width:92px;flex-shrink:0;min-width:0"><div class="hm-el" style="font-size:14px;font-weight:700">' + hmE(name) + '</div><div class="hm-sub">' + list.length + '명</div></div>'
@@ -7505,26 +7566,27 @@ function hmDrawMgr(){
     const dot = function(ch, on, wait, tip){ return '<span class="hm-dot' + (on ? ' on' : wait ? ' wait' : '') + '" title="' + tip + (on ? ' 완료' : wait ? ' 판정 대기' : ' 미완료') + '">' + ch + '</span>' }
     return '<div style="display:flex;align-items:center;gap:10px"><div style="width:88px;flex-shrink:0;min-width:0"><div class="hm-el" style="font-size:14px;font-weight:700">' + hmE(m) + '</div><div class="hm-sub hm-el">' + hmE(teamName(c.team[m]) || '') + '</div></div>'
       + '<div class="hm-cells">' + cells + '</div><div style="width:44px;flex-shrink:0;text-align:right;font-size:13px;font-weight:700">' + (per === 'day' ? '' : r.d + '/' + r.t) + '</div>'
-      + '<div style="width:80px;flex-shrink:0;display:flex;gap:4px;justify-content:flex-end">' + dot('방', vd, PV.loaded && !vd && !!pvPickOf(m, ym), '협력사 방문') + dot('범', taskDone(m, 'common'), taskWait(m, 'common'), '범용상품') + dot('전', taskDone(m, 'exclusive'), taskWait(m, 'exclusive'), '전용상품') + '</div></div>'
+      + '<div style="width:80px;flex-shrink:0;display:flex;gap:4px;justify-content:flex-end">' + (hmOn('visit') ? dot('방', vd, PV.loaded && !vd && !!pvPickOf(m, ym), '협력사 방문') : '') + (hmOn('common') ? dot('범', taskDone(m, 'common'), taskWait(m, 'common'), '범용상품') : '') + (hmOn('exclusive') ? dot('전', taskDone(m, 'exclusive'), taskWait(m, 'exclusive'), '전용상품') : '') + '</div></div>'
   }).join('')
   const lw = hmAdd(mon, -7), lastWeek = [0,1,2,3,4].map(function(i){ return hmAdd(lw, i) })
   const names = function(list){ return list.length ? list.map(hmE).join(' · ') : '없음' }
   const miss2 = scope.filter(function(m){ return lastWeek.filter(function(d){ const r = hmDay(c, m, d); return r.t && !r.d }).length >= 2 })
   const missT = scope.filter(function(m){ const r = hmDay(c, m, today); return r.t && !r.d })
   const noPick = PV.loaded ? scope.filter(function(m){ return !pvPickOf(m, ym) }) : []
+  const dotNames = [['visit','방문'],['common','범용'],['exclusive','전용']].filter(function(x){ return hmOn(x[0]) }).map(function(x){ return x[1] }).join(' · ')
   h += '<div class="hm-row"><div class="hm-card hm-grow"><div class="hm-sb"><div class="hm-t">구성원별 수행도<small>' + pname + '</small></div>'
     + '<div class="hm-leg"><span><i style="background:var(--hb)"></i>수행</span><span><i style="background:#FF6B4A"></i>미수행</span><span><i style="background:#F59F00"></i>오늘 미기록</span><span><i style="background:#C9D1E0"></i>휴무</span></div></div>'
     + '<div style="display:flex;flex-direction:column;gap:7px">' + grid + '</div>'
-    + '<div class="hm-sub">숫자 = TM 수행 / 대상 영업일. 동그라미 = 이번 달 과제 (방문 · 범용 · 전용): 초록 완료, 노랑 진행·판정 대기.</div></div>'
+    + '<div class="hm-sub">숫자 = TM 수행 / 대상 영업일.' + (dotNames ? ' 동그라미 = 이번 달 과제 (' + dotNames + '): 초록 완료, 노랑 진행·판정 대기.' : '') + '</div></div>'
     + '<div class="hm-card hm-side"><div class="hm-t">오늘 확인할 사람</div>'
     + '<div class="hm-warn r"><b>지난주 TM 2회 이상 미수행 (' + miss2.length + ')</b>' + names(miss2) + '</div>'
     + '<div class="hm-warn y"><b>오늘 TM 미기록 (' + missT.length + ')</b>' + names(missT) + '</div>'
-    + '<div class="hm-warn b"><b>이번 달 협력사 미선정 (' + noPick.length + ')</b>' + (PV.loaded ? names(noPick) : '불러오는 중') + '</div></div></div>'
+    + (hmOn('visit') ? '<div class="hm-warn b"><b>이번 달 협력사 미선정 (' + noPick.length + ')</b>' + (PV.loaded ? names(noPick) : '불러오는 중') + '</div>' : '') + '</div></div>'
 
   // 4) 완료 판정 대기 (범용·전용)
-  const wait = HM.tasks.filter(function(t){ return t.status === 'submitted' && all.indexOf(t.ma_name) >= 0 })
+  const wait = HM.tasks.filter(function(t){ return t.status === 'submitted' && all.indexOf(t.ma_name) >= 0 && hmOn(t.kind) })
   const canJ = hmCanJudge()
-  h += '<div class="hm-card"><div class="hm-sb"><div class="hm-t">완료 판정 대기 (' + wait.length + ')<small>범용 · 전용상품 과제 · 지원팀장 · 사업부장이 판정</small></div>'
+  if(hmOn('common') || hmOn('exclusive')) h += '<div class="hm-card" id="hm-judge"><div class="hm-sb"><div class="hm-t">완료 판정 대기 (' + wait.length + ')<small>' + [['common','범용'],['exclusive','전용']].filter(function(x){ return hmOn(x[0]) }).map(function(x){ return x[1] }).join(' · ') + '상품 과제 · 지원팀장 · 사업부장이 판정</small></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="hm-btn n sm" onclick="hmTaskList()">과제 목록</button>'
     + (canJ ? '<button type="button" class="hm-btn n sm" onclick="hmTaskNew()">과제 등록</button><button type="button" class="hm-btn n sm" onclick="hmTaskXlsx()">엑셀 업로드</button>' : '') + '</div></div>'
     + (!HM.tasksOk ? '<div class="hm-sub" style="font-size:13px">과제 데이터를 불러오지 못했습니다.</div>'
@@ -7560,7 +7622,7 @@ function hmDrawMgr(){
     + Object.keys(pt).map(function(k){ return '<div style="display:flex;align-items:center;gap:10px"><span style="width:64px;font-size:13px;flex-shrink:0">' + k + '</span><div class="hm-track" style="height:12px"><div style="width:' + (pt[k] / ptMax * 100).toFixed(0) + '%"></div></div><span style="width:28px;text-align:right;font-size:13px;font-weight:700">' + pt[k] + '</span></div>' }).join('') + '</div>'
     + '<div class="hm-card"><div class="hm-t" style="font-size:16px">놓치면 안 되는 기회</div>'
     + '<div style="font-size:14px;line-height:1.8"><b>재계약 3개월 이내</b> ' + nRe + '곳<br><b>추가상담 진행 중</b> ' + nMore + '곳<br><b>이번 달 제안서 발송</b> ' + nProp + '건</div>'
-    + '<div><button type="button" class="hm-btn o sm" onclick="showTab(\'tmlog\')">TM 내역에서 보기</button></div></div></div>'
+    + (hmOn('tmlog') ? '<div><button type="button" class="hm-btn o sm" onclick="showTab(\'tmlog\')">TM 내역에서 보기</button></div>' : '') + '</div></div>'
   el.innerHTML = h
 }
 
@@ -7791,6 +7853,14 @@ function hmT3Brands(){
   if(HM.t3new) list = list.filter(function(x){ return x.st.k !== 'hist' })
   return { list:list, my:my }
 }
+// 배정 상태 + 연락 여부(TM 기록) 표시. 기록이 있으면 'TM 이력 있음' 대신 횟수 · 최근 날짜 · 담당자를 보여 줌
+function hmT3Ct(x, rd){
+  const st = '<span class="hm-tag ' + x.st.tone + '">' + hmE(x.st.label) + '</span>'
+  if(typeof ctOf !== 'function') return st
+  const ct = ctOf([x.b.keyword, x.st.row && x.st.row.name, rd && rd.name])
+  if(ct) return (x.st.k === 'hist' ? '' : st) + ctHm(ct)
+  return st + (x.st.k === 'hist' || x.st.k === 'mine' ? '' : ctHm(null))   // '내 배정 · 미접촉'에는 '미연락'을 겹쳐 쓰지 않음
+}
 function hmT3View(v){ HM.t3v = v; HM.t3more = false; hmDrawTrend() }
 function hmT3Ind(v){ HM.t3ind = v; HM.t3more = false; hmDrawTrend() }
 function hmT3New(){ HM.t3new = !HM.t3new; hmDrawTrend() }
@@ -7910,7 +7980,7 @@ function hmDrawTrend3(){
     const store = rd ? '<span class="hm-t3m">매장 <b>' + (rd.stores || 0).toLocaleString() + '</b>곳 · 30일 <b style="' + (rd.net30 < 0 ? 'color:var(--hrf)' : (rd.net30 > 0 ? 'color:var(--hgf)' : '')) + '">' + (rd.net30 > 0 ? '+' : '') + (rd.net30 || 0) + '</b></span>' : ''
     return '<div class="hm-t3row"><span class="hm-rk t">' + (i + 1) + '</span>'
       + '<div style="flex:1 1 230px;min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="font-size:15px">' + hmE(b.keyword) + '</b>'
-      + (b.industry ? '<span class="hm-tag n">' + hmE(b.industry) + '</span>' : '') + hmT3RTag(b.rtype) + '<span class="hm-tag ' + x.st.tone + '">' + hmE(x.st.label) + '</span></div>'
+      + (b.industry ? '<span class="hm-tag n">' + hmE(b.industry) + '</span>' : '') + hmT3RTag(b.rtype) + hmT3Ct(x, rd) + '</div>'
       + (b.headline ? '<div class="hm-el" style="font-size:13px;margin-top:3px">' + link(b.link, b.headline) + '</div>' : '') + '</div>'
       + '<span style="color:' + (b.mom < 0 ? 'var(--hrf)' : 'var(--hb)') + '">' + hmT3Spark(b.spark) + '</span>'
       + '<div class="hm-t3n"><span class="hm-t3m">전월 대비</span>' + hmT3Pct(b.mom, true) + '</div>'
@@ -9418,7 +9488,7 @@ function mnBuild(){
   ;[['common', '범용상품 개선'], ['excl', '전용상품 개선']].forEach(function(x){
     let b = document.getElementById('tbtn-' + x[0])
     if(!b){ b = document.createElement('button'); b.className = 'tb'; b.id = 'tbtn-' + x[0]; b.dataset.tab = x[0]; b.textContent = x[1]; b.onclick = function(){ showTab(x[0]) }; bar.appendChild(b) }
-    b.style.display = logged ? '' : 'none'
+    b.style.display = (logged && (typeof tabOn !== 'function' || tabOn('tab_' + x[0]))) ? '' : 'none'   // 메뉴 노출 설정(권한·승인) 반영
     if(!document.getElementById('tab-' + x[0])){
       const s = document.createElement('div'); s.id = 'tab-' + x[0]; s.className = 'sec'; s.dataset.tab = x[0]
       const a = document.getElementById('tab-acct'); if(a) a.before(s); else bar.parentElement.appendChild(s)
@@ -9441,7 +9511,13 @@ function mnSync(){
   const act = document.querySelector('.tb.active'), on = !!(act && act.parentElement === sub)
   tm.classList.toggle('grp-on', on); tm.setAttribute('aria-expanded', on ? 'true' : 'false'); sub.style.display = on ? 'flex' : 'none'
 }
-function mnTm(){ showTab((typeof isLoggedIn === 'function' && isLoggedIn()) ? 'tmlog' : 'cum') }
+function mnTm(){
+  const on = function(k){ return typeof tabOn !== 'function' || tabOn(k) }
+  if(!(typeof isLoggedIn === 'function' && isLoggedIn())) return showTab('cum')
+  if(on('tab_tmlog')) return showTab('tmlog')          // 노출이 허용된 첫 하위 메뉴로 이동
+  if(on('tab_teams') && document.getElementById('tbtn-teams')) return showTeamsHub()
+  return showTab('cum')
+}
 ;(function(){
   const _rb = rebuildTeamTabs; rebuildTeamTabs = function(){ mnRestore(); const r = _rb.apply(this, arguments); mnBuild(); return r }
   const _at = _activateTab; _activateTab = function(t){ const r = _at.apply(this, arguments); mnSync(); return r }
@@ -10233,6 +10309,321 @@ function pxSend(){
   PX.queue.unshift({ at: pvToday() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), brand: PM.brand, items: nf, stores: ns, by: (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.ma_name || CURRENT_USER.name)) || '' })
   a.stores = {}; pxDraw()
 }
+
+// ════════════════ 연락 여부 표시 (hm_ct) ════════════════
+// 프랜차이즈 레이더 · 홈 외식 트렌드에 '우리 회사 직원이 이 브랜드에 연락한 적이 있는지'를 보여 줌
+//  - 기준: TM 기록(tm_logs)이 1건이라도 있으면 '연락함' (부재 · 문자도 1회로 셈. 통화 결과는 함께 표시)
+//  - 브랜드 ↔ 기록 연결: 영업표지 이름 일치(띄어쓰기 · 괄호 · ㈜ 무시) + 업체 DB에 연결된 이름(radar_no · 영업표지)
+//  - 표시 항목: 횟수 · 최근 날짜 · 담당자 · 통화/상담 결과 (상담 내용 본문은 보여 주지 않음)
+//  - 화면이 TM 기록을 끝까지 읽었으면(CACHE.logsFull) 그 자료를 그대로 씀. 그렇지 않고 1,000건 이상이면 필요한 항목만 따로 끝까지 나눠 읽음
+//  - 함수 접두어 ct*, 상태 객체 CT
+const CT = { rows:null, loading:false, err:'', idx:null, sig:'', dbm:null, dbn:-1 }
+function ctNorm(s){ return String(s || '').toLowerCase().replace(/\(주\)|주식회사|㈜/g, '').replace(/\([^)]*\)/g, '').replace(/[^0-9a-z가-힣]/g, '') }
+function ctLogs(){ return (typeof CACHE !== 'undefined' && CACHE.logs) || [] }
+// 화면에 이미 올라온 기록이 전부인지(1,000건 미만) — 전부면 따로 읽지 않음
+function ctNeed(){ return !(typeof CACHE !== 'undefined' && CACHE.logsFull) && ctLogs().length >= 1000 }
+function ctPending(){ return ctNeed() && !CT.rows }
+async function ctLoad(){
+  if(CT.rows || CT.loading || !ctNeed()) return
+  CT.loading = true
+  try{
+    let out = [], from = 0
+    for(let i = 0; i < 100; i++){
+      const res = await sb.from('tm_logs').select('id,company,log_date,ma_name,team,call_result,consult_result').order('log_date', { ascending:false }).order('id', { ascending:true }).range(from, from + 999)
+      if(res.error) throw new Error(res.error.message)
+      const d = res.data || []
+      out = out.concat(d)
+      if(d.length < 1000) break
+      from += 1000
+    }
+    CT.rows = out; CT.err = ''
+  }catch(e){ CT.rows = []; CT.err = String(e && e.message || e); console.warn('연락 이력 불러오기 실패', e) }
+  finally{ CT.loading = false }
+  CT.idx = null
+  ctRedraw()
+}
+function ctEnsure(){ if(ctNeed() && !CT.rows && !CT.loading) ctLoad() }
+// 이름 → 기록 목록(최근순)
+function ctIndex(){
+  const logs = ctLogs(), sig = (CT.rows ? CT.rows.length : -1) + '|' + logs.length + '|' + (logs[0] ? logs[0].id : '') + '|' + (logs.length ? logs[logs.length - 1].id : '')
+  if(CT.idx && CT.sig === sig) return CT.idx
+  const seen = {}, m = {}
+  const add = function(l){
+    if(!l || l.id == null || seen[l.id]) return
+    seen[l.id] = 1
+    const k = ctNorm(l.company); if(k) (m[k] = m[k] || []).push(l)
+  }
+  logs.forEach(add)   // 화면에 올라온 기록(실시간 반영 · 수정 반영)이 우선
+  if(CT.rows && ctNeed()){
+    let min = ''; logs.forEach(function(l){ if(l.log_date && (!min || l.log_date < min)) min = l.log_date })
+    CT.rows.forEach(function(l){ if(!min || (l.log_date || '') <= min) add(l) })   // 그보다 오래된 기록만 보탬
+  }
+  Object.keys(m).forEach(function(k){ m[k].sort(function(a, b){ return (b.log_date || '') < (a.log_date || '') ? -1 : (b.log_date || '') > (a.log_date || '') ? 1 : 0 }) })
+  CT.idx = m; CT.sig = sig
+  return m
+}
+// 이름 여러 개(브랜드명 · 업체 DB 이름)로 연락 이력 찾기 → { n, last, list, who } 또는 null
+function ctOf(names){
+  const idx = ctIndex(), used = {}; let list = []
+  ;(names || []).forEach(function(nm){ const k = ctNorm(nm); if(!k || used[k]) return; used[k] = 1; if(idx[k]) list = list.concat(idx[k]) })
+  if(!list.length) return null
+  if(Object.keys(used).length > 1) list.sort(function(a, b){ return (b.log_date || '') < (a.log_date || '') ? -1 : (b.log_date || '') > (a.log_date || '') ? 1 : 0 })
+  const who = []; list.forEach(function(l){ if(l.ma_name && who.indexOf(l.ma_name) < 0) who.push(l.ma_name) })
+  return { n: list.length, last: list[0], list: list, who: who }
+}
+// 레이더 브랜드 → 업체 DB 행 (rdLink 가 돌기 전인 홈 화면에서도 쓰려고 따로 맞춤)
+function ctDbRow(b){
+  if(b.tmrow) return b.tmrow
+  const db = (typeof CACHE !== 'undefined' && CACHE.db) || []
+  if(!CT.dbm || CT.dbn !== db.length){
+    const no = {}, nm = {}
+    db.forEach(function(r){ if(r.radar_no && !no[r.radar_no]) no[r.radar_no] = r; const k = ctNorm(r.name); if(k && !nm[k]) nm[k] = r })
+    CT.dbm = { no: no, nm: nm }; CT.dbn = db.length
+  }
+  return CT.dbm.no[b.brand_no] || CT.dbm.nm[ctNorm(b.name)] || null
+}
+function ctBrand(b){ if(!b) return null; const r = ctDbRow(b); return ctOf([b.name, r && r.name]) }
+function ctDay(d){
+  d = String(d || ''); if(d.length < 10) return ''
+  const y = (typeof pvToday === 'function' ? pvToday() : new Date().toISOString()).slice(0, 4)
+  return (d.slice(0, 4) === y ? '' : d.slice(2, 4) + '.') + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10))
+}
+function ctTeam(l){ const t = l.team && typeof teamName === 'function' ? teamName(l.team) : ''; return t && t !== l.team ? t : '' }
+function ctText(ct){ return '연락 ' + ct.n + '회 · ' + ctDay(ct.last.log_date) + ' ' + (ct.last.ma_name || '') }
+function ctTip(ct){
+  const l = ct.last
+  return '최근 ' + (l.log_date || '') + ' ' + (l.ma_name || '') + (ctTeam(l) ? '(' + ctTeam(l) + ')' : '') + [l.call_result, l.consult_result].filter(Boolean).map(function(x){ return ' · ' + x }).join('')
+    + (ct.who.length > 1 ? ' / 연락한 사람 ' + ct.who.length + '명: ' + ct.who.slice(0, 6).join(', ') + (ct.who.length > 6 ? ' 외' : '') : '')
+}
+// 홈 화면용 표시
+function ctHm(ct){
+  if(ct) return '<span class="hm-tag g ct-t" title="' + hmE(ctTip(ct)) + '">' + hmE(ctText(ct)) + '</span>'
+  return ctPending() ? '<span class="hm-tag n ct-t">연락 여부 확인 중</span>' : '<span class="hm-tag n ct-t">미연락</span>'
+}
+// 레이더 표 칸
+function ctCell(o){
+  if(o.ct) return '<span class="bdg ct-y" title="' + escHtml(ctTip(o.ct)) + '">' + escHtml(ctText(o.ct)) + '</span>'
+  return '<span class="bdg ct-n">' + (ctPending() ? '확인 중' : '미연락') + '</span>'
+}
+// 레이더 상세 창 안 연락 이력
+function ctBox(b){
+  const ct = b.ct || ctBrand(b)
+  let h = '<div class="rd-ct" id="rd-ct"><div class="rd-ct-h"><b>우리 회사 연락 이력</b>' + (ct ? '<span class="bdg ct-y">연락 ' + ct.n + '회 · ' + ct.who.length + '명</span>' : '<span class="bdg ct-n">' + (ctPending() ? '확인 중' : '미연락') + '</span>') + '</div>'
+  if(!ct) return h + '<div class="rd-ct-s">' + (ctPending() ? '연락 이력을 불러오는 중입니다.' : 'TM 기록이 없습니다. 아직 아무도 연락하지 않은 브랜드입니다.') + '</div></div>'
+  h += ct.list.slice(0, 5).map(function(l){
+    return '<div class="rd-ct-r"><span class="d">' + escHtml(l.log_date || '') + '</span><b>' + escHtml(l.ma_name || '') + '</b>' + (ctTeam(l) ? '<span class="t">' + escHtml(ctTeam(l)) + '</span>' : '')
+      + '<span class="r">' + escHtml([l.call_result, l.consult_result].filter(Boolean).join(' · ') || '—') + '</span></div>' }).join('')
+  if(ct.n > 5) h += '<div class="rd-ct-s">외 ' + (ct.n - 5) + '건 (처음 연락 ' + escHtml(ct.list[ct.list.length - 1].log_date || '') + ')</div>'
+  return h + '<div class="rd-ct-s">TM 기록 기준 · 부재 · 문자도 1회로 셉니다. 상담 내용은 TM 내역에서 열람 범위 안의 기록만 볼 수 있습니다.</div></div>'
+}
+// 이력을 다 읽은 뒤 열려 있는 화면만 다시 그림
+function ctRedraw(){
+  if(document.getElementById('rd-tb') && typeof rdLink === 'function'){ rdLink(); rdDraw() }
+  if(document.getElementById('hm-radar') && typeof hmDrawRadar === 'function') hmDrawRadar()
+  if(document.getElementById('hm-trend') && typeof hmDrawTrend === 'function' && typeof HM !== 'undefined' && HM.loaded) hmDrawTrend()
+}
+
+;(function(){
+  // 레이더: 브랜드마다 연락 이력 붙이기
+  const _lk = rdLink; rdLink = function(){
+    const r = _lk.apply(this, arguments)
+    RD.rows.forEach(function(b){ b.ct = ctOf([b.name, b.tmrow && b.tmrow.name]); b.ctn = b.ct ? b.ct.n : 0 })
+    return r
+  }
+  // 표: 'TM 담당' 옆에 '연락' 열
+  if(!RD_COLS.some(function(c){ return c[0] === 'ctn' })){
+    const i = RD_COLS.findIndex(function(c){ return c[0] === 'tmlabel' })
+    RD_COLS.splice(i < 0 ? RD_COLS.length : i + 1, 0, ['ctn', '연락 여부', 'l'])
+  }
+  const _cell = rdCell; rdCell = function(o, k){ return k === 'ctn' ? ctCell(o) : _cell.apply(this, arguments) }
+  // 조건: 연락한 곳 / 미연락
+  if(RD.ct == null) RD.ct = ''
+  const _fl = rdFiltered; rdFiltered = function(){
+    const r = _fl.apply(this, arguments)
+    if(!RD.ct || String(RD.q || '').trim()) return r   // 검색 중에는 다른 조건과 마찬가지로 적용하지 않음
+    return r.filter(function(o){ return (RD.ct === 'y') === (o.ctn > 0) })
+  }
+  const _sh = rdShell; rdShell = function(el){
+    const r = _sh.apply(this, arguments)
+    const cnt = document.getElementById('rd-cnt')
+    if(cnt && !document.getElementById('rd-ct-f')) cnt.insertAdjacentHTML('beforebegin', '<select id="rd-ct-f" aria-label="연락 여부" onchange="rdSet(\'ct\',this.value)"><option value="">연락 여부 전체</option><option value="y"' + (RD.ct === 'y' ? ' selected' : '') + '>연락한 곳</option><option value="n"' + (RD.ct === 'n' ? ' selected' : '') + '>미연락</option></select>')
+    return r
+  }
+  const _rr = renderRadar; renderRadar = async function(){ ctEnsure(); return _rr.apply(this, arguments) }
+  // 상세 창: 머리말 바로 아래에 연락 이력
+  const _op = rdOpen; rdOpen = async function(no){
+    const r = await _op.apply(this, arguments)
+    const box = document.getElementById('rd-mo'), b = RD.rows.find(function(x){ return x.brand_no === no })
+    if(box && b && !document.getElementById('rd-ct')){
+      const mos = box.querySelector('.mos')
+      if(mos) mos.insertAdjacentHTML('afterend', ctBox(b)); else box.insertAdjacentHTML('beforeend', ctBox(b))
+    }
+    return r
+  }
+  // 홈: 화면을 그릴 때 이력 읽기 시작
+  if(typeof hmHome === 'function'){ const _hh = hmHome; hmHome = function(){ if(typeof isLoggedIn === 'function' && isLoggedIn()) ctEnsure(); return _hh.apply(this, arguments) } }
+})()
+
+// ════════════════ 메뉴 노출 · 직급별 권한 설정 (hm_perm) ════════════════
+// 관리자가 권한·승인 탭에서 직급별로 '어떤 메뉴(탭)를 보여 줄지'를 켜고 끔
+//  - 저장 위치: 기존 권한 설정과 같은 곳(app_config 'perm_overrides' 의 matrix). 새 표 · 새 설정 키 없음
+//  - 메뉴를 끄면: 탭 단추 숨김 + 직접 이동 차단 + 홈 화면의 관련 카드 · 기록 칸 · 현황 · 바로가기 숨김 (hm_module 의 hmOn)
+//  - 기본값: 활동일보 · 협력사 방문 · 범용상품 개선 · 전용상품 개선 = 관리자만, 나머지 = 지금과 같음
+//  - 화면 표시 기준임(자료 자체의 열람 제한은 DB 규칙이 따로 맡음)
+//  - 함수 접두어 tp*, 판정 함수 tabOn(key)
+const TP_ALL = PERM_ROLES.map(function(r){ return r[0] }).filter(function(r){ return r !== 'admin' })
+// lock: 'on' 항상 표시 · 'admin' 관리자만(고정) / off: 이 직급은 켤 수 없음(고정) / def: 기본으로 보이는 직급
+const TP_MENU = [
+  { key:'tab_home',     label:'홈',                lock:'on',    note:'항상 표시' },
+  { key:'home_trend',   label:'홈 · 외식 트렌드',   def:TP_ALL,   note:'유망 브랜드 · 뜨는 브랜드 · 키워드 · 이슈 영역' },
+  { key:'tab_tmlog',    label:'TM · 전체 내역',     def:TP_ALL,   note:'홈의 "TM 내역" 바로가기 포함' },
+  { key:'tab_teams',    label:'TM · 팀별',          def:TP_ALL,   note:'' },
+  { key:'tab_cum',      label:'TM · 누적 현황',     def:TP_ALL,   note:'' },
+  { key:'tab_act',      label:'활동일보',           def:[],       note:'홈의 활동일보 카드 · 기록 칸 · 현황 포함' },
+  { key:'tab_partner',  label:'협력사 방문',        def:[],       note:'홈의 방문 과제 · 미선정 알림 포함' },
+  { key:'tab_common',   label:'범용상품 개선',      def:[],       note:'홈의 범용상품 과제 · 완료 판정 포함' },
+  { key:'tab_excl',     label:'전용상품 개선',      def:[],       note:'홈의 전용상품 과제 · 완료 판정 포함' },
+  { key:'tab_acct',     label:'거래처·재계약',      def:TP_ALL,   note:'홈의 거래처 카드 포함' },
+  { key:'tab_radar',    label:'프랜차이즈 레이더',  def:TP_ALL,   note:'' },
+  { key:'db_view',      label:'DB관리',             off:['ma'],   note:'구성원은 열 수 없음 (고정)' },
+  { key:'staff_manage', label:'인력관리',           lock:'admin', note:'조직 저장이 관리자만 가능해 고정' },
+  { key:'tab_admin',    label:'권한·승인',          lock:'admin', note:'관리자 전용 (고정)' }
+]
+const TP_FUNC = ['tm_edit_others', 'transfer_request', 'transfer_approve', 'db_exclude', 'db_admin']
+const TP_FIXED = [
+  ['자료 열람 범위', '구성원 = 본인 기록 · 팀장 = 본인 팀 · 사업부장 · 지원팀장 = 본인 사업부 · 사업담당 · 본부장 · 유관부서 · 관리자 = 전체'],
+  ['TM 피드백 작성 · 내려받기(CSV · 엑셀)', '팀장 이상'],
+  ['협력사 총매입액 열람 · 선정 기간 외 선정 · 대리 지정', '팀장 이상'],
+  ['범용 · 전용상품 과제 등록 · 완료 판정', '지원팀장 · 사업부장 · 관리자'],
+  ['트렌드 키워드 제거 · 이달의 메시지 작성', '팀장 이상'],
+  ['재계약 손익 조직 합산', '팀장 = 팀 · 사업부장 · 지원팀장 = 사업부 · 사업담당 · 본부장 · 관리자 = 전체'],
+  ['인력관리 · 권한·승인 · 2.0 재배정 · 협력사 제외 · 지도 키 설정', '관리자']
+]
+// 메뉴 노출 항목을 기존 권한 정의에 보탬 → hasPerm · 저장 · 불러오기를 그대로 씀
+TP_MENU.forEach(function(d){ if(d.def && !PERM_DEFS.some(function(p){ return p.key === d.key })) PERM_DEFS.push({ key:d.key, label:d.label + ' 메뉴', def:d.def }) })
+function tpDef(key){ return TP_MENU.find(function(d){ return d.key === key }) }
+function tpRule(key, role, fn){
+  const d = tpDef(key)
+  if(d && d.lock === 'on') return true
+  if(role === 'admin') return true
+  if(d && d.lock === 'admin') return false
+  if(d && d.off && d.off.indexOf(role) >= 0) return false
+  return fn(key, role)
+}
+// 이 직급에게 이 메뉴가 보이는지 (미리보기 중이면 미리보기 직급 기준)
+function tabOn(key, role){
+  if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return true   // 로그인 전에는 기존 규칙에 맡김
+  return tpRule(key, role || CURRENT_USER.role, hasPerm)
+}
+const TP_BTN = { tab_tmlog:'tbtn-tmlog', tab_teams:'tbtn-teams', tab_cum:'tbtn-cum', tab_act:'tbtn-act', tab_partner:'tbtn-partner', tab_common:'tbtn-common', tab_excl:'tbtn-excl',
+  tab_acct:'tbtn-acct', tab_radar:'tbtn-radar', db_view:'tbtn-db', staff_manage:'tbtn-staff' }
+const TP_TAB = { tmlog:'tab_tmlog', cum:'tab_cum', act:'tab_act', partner:'tab_partner', common:'tab_common', excl:'tab_excl', acct:'tab_acct', radar:'tab_radar', db:'db_view', staff:'staff_manage' }
+const TP_FREE = { tab_tmlog:1, tab_teams:1, tab_cum:1 }   // 다른 조건 없이 늘 보이던 단추
+function tpKeyOfTab(t){ return TP_TAB[t] || ((typeof teamById === 'function' && teamById(t)) ? 'tab_teams' : '') }
+// 탭 단추에 반영
+function tpApply(){
+  if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return
+  Object.keys(TP_BTN).forEach(function(k){
+    const b = document.getElementById(TP_BTN[k]); if(!b) return
+    if(!tabOn(k)) b.style.display = 'none'
+    else if(TP_FREE[k]) b.style.display = ''
+  })
+  const tm = document.getElementById('tbtn-tm')
+  if(tm) tm.style.display = ['tab_tmlog', 'tab_teams', 'tab_cum'].some(function(k){ return document.getElementById(TP_BTN[k]) && tabOn(k) }) ? '' : 'none'
+}
+// 보고 있던 메뉴가 가려지면 홈으로
+function tpKick(){
+  const a = document.querySelector('.tb.active'); if(!a || typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return
+  const k = a.id === 'tbtn-teams' ? 'tab_teams' : tpKeyOfTab(a.dataset.tab)
+  if(k && !tabOn(k)){ _activateTab('all'); renderAll() }
+}
+
+// ── 권한·승인 탭: 직급별 권한 설정 (메뉴 노출 + 기능 권한 + 고정 규칙) ──
+function tpDraftOn(key, role){ return tpRule(key, role, hasPermDraft) }
+function tpSavedOn(key, role){ return tpRule(key, role, hasPerm) }
+function tpKeys(){ return TP_MENU.filter(function(d){ return !d.lock }).map(function(d){ return d.key }).concat(TP_FUNC) }
+function tpChanged(){
+  let n = 0
+  tpKeys().forEach(function(k){ TP_ALL.forEach(function(r){ if(tpDraftOn(k, r) !== tpSavedOn(k, r)) n++ }) })
+  return n
+}
+function tpRowHtml(key, label, note, d){
+  let h = '<tr><th scope="row"><span class="tp-l">' + escHtml(label) + '</span>' + (note ? '<span class="tp-n">' + escHtml(note) + '</span>' : '') + '</th>'
+  PERM_ROLES.forEach(function(rr){
+    const role = rr[0], on = tpDraftOn(key, role)
+    const fixed = role === 'admin' || !!(d && (d.lock || (d.off && d.off.indexOf(role) >= 0)))
+    h += '<td' + (!fixed && on !== tpSavedOn(key, role) ? ' class="chg"' : '') + '><input type="checkbox" aria-label="' + escHtml(label + ' · ' + rr[1]) + '"' + (on ? ' checked' : '') + (fixed ? ' disabled' : '')
+      + ' onchange="tpToggle(\'' + key + '\',\'' + role + '\',this.checked,this)"></td>'
+  })
+  return h + '<td class="tp-q">' + (d && d.lock ? '<span class="tp-fx">고정</span>'
+    : '<button type="button" class="btn s" onclick="tpRowSet(\'' + key + '\',true)">전체</button><button type="button" class="btn s" onclick="tpRowSet(\'' + key + '\',false)">관리자만</button>') + '</td></tr>'
+}
+function tpDraw(){
+  const el = document.getElementById('tp-panel'); if(!el) return
+  const head = '<thead><tr><th scope="col">항목</th>' + PERM_ROLES.map(function(rr){ return '<th scope="col">' + rr[1] + '</th>' }).join('') + '<th scope="col">한 번에</th></tr></thead>'
+  const fn = TP_FUNC.map(function(k){ const p = PERM_DEFS.find(function(x){ return x.key === k }); return p ? tpRowHtml(k, p.label, '', null) : '' }).join('')
+  const n = tpChanged()
+  el.innerHTML = '<div class="tp-top"><div class="pnt" style="margin:0"><i class="ti ti-lock-cog" style="font-size:15px"></i>직급별 권한 설정</div>'
+    + '<button type="button" class="btn s" onclick="openViewAsModal()">다른 직급 화면 미리 보기</button></div>'
+    + '<div class="tp-desc">체크 = 허용. 관리자 열은 항상 허용이며, 바꾼 뒤 <b>저장</b>을 눌러야 적용됩니다. 다른 사용자는 화면을 새로 열면 반영됩니다.</div>'
+    + '<div class="tp-sec">① 메뉴 노출 <span>직급별로 보여 줄 메뉴(탭). 끄면 탭 단추와 홈 화면의 관련 카드 · 기록 칸 · 바로가기가 함께 숨겨집니다.</span></div>'
+    + '<div class="tp-wrap"><table class="tp-tbl" id="tp-menu">' + head + '<tbody>' + TP_MENU.map(function(d){ return tpRowHtml(d.key, d.label, d.note, d) }).join('') + '</tbody></table></div>'
+    + '<div class="tp-sec">② 기능 권한 <span>메뉴 안에서 할 수 있는 일</span></div>'
+    + '<div class="tp-wrap"><table class="tp-tbl" id="tp-func">' + head + '<tbody>' + fn + '</tbody></table></div>'
+    + '<details class="tp-fix"><summary>③ 화면에서 바꿀 수 없는 고정 규칙 보기</summary><table class="tp-tbl tp-fixt"><tbody>'
+    + TP_FIXED.map(function(x){ return '<tr><th scope="row">' + escHtml(x[0]) + '</th><td>' + escHtml(x[1]) + '</td></tr>' }).join('') + '</tbody></table></details>'
+    + '<div class="tp-foot"><span id="tp-chg" class="' + (n ? 'on' : '') + '">' + (n ? '저장하지 않은 변경 ' + n + '건' : '변경 없음') + '</span>'
+    + '<button type="button" class="btn" onclick="tpReset()">기본값으로</button><button type="button" class="btn" onclick="renderAdminTab()">되돌리기</button>'
+    + '<button type="button" class="btn p" onclick="savePermsToDb()">저장</button></div>'
+}
+function tpToggle(key, role, on, el){
+  const d = tpDef(key); if(role === 'admin' || (d && (d.lock || (d.off && d.off.indexOf(role) >= 0)))) return
+  togglePermCell(key, role, on)
+  const c = document.getElementById('tp-chg'), n = tpChanged()
+  if(c){ c.textContent = n ? '저장하지 않은 변경 ' + n + '건' : '변경 없음'; c.className = n ? 'on' : '' }
+  const box = el && el.closest ? el.closest('td') : null
+  if(box) box.classList.toggle('chg', tpDraftOn(key, role) !== tpSavedOn(key, role))
+}
+function tpRowSet(key, on){
+  const d = tpDef(key); if(d && d.lock) return
+  TP_ALL.forEach(function(r){ if(!(d && d.off && d.off.indexOf(r) >= 0)) togglePermCell(key, r, on) })
+  tpDraw()
+}
+function tpReset(){
+  if(!confirm('모든 항목을 기본값으로 되돌립니다.\n(활동일보 · 협력사 방문 · 범용상품 개선 · 전용상품 개선은 관리자만)\n저장을 눌러야 적용됩니다.')) return
+  _permDraft.matrix = {}; tpDraw()
+}
+
+;(function(){
+  const _av = applyTabVisibility; applyTabVisibility = function(){ const r = _av.apply(this, arguments); tpApply(); tpKick(); return r }
+  const _rb = rebuildTeamTabs; rebuildTeamTabs = function(){ const r = _rb.apply(this, arguments); tpApply(); return r }
+  const _st = showTab; showTab = function(t){
+    const k = tpKeyOfTab(t)
+    if(k && typeof CURRENT_USER !== 'undefined' && CURRENT_USER && !tabOn(k)){
+      alert('이 메뉴는 사용 권한이 없습니다. 관리자에게 문의하세요.')
+      _activateTab('all'); renderAll(); return
+    }
+    return _st.apply(this, arguments)
+  }
+  const _hub = showTeamsHub; showTeamsHub = function(){
+    if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && !tabOn('tab_teams')){ alert('이 메뉴는 사용 권한이 없습니다. 관리자에게 문의하세요.'); return }
+    return _hub.apply(this, arguments)
+  }
+  // 권한·승인 탭: 기존 권한 표를 새 설정 화면으로 바꿈
+  const _ra = renderAdminTab; renderAdminTab = function(){
+    const r = _ra.apply(this, arguments)
+    const el = document.getElementById('tab-admin'); if(!el || !isAdmin()) return r
+    const old = Array.prototype.filter.call(el.querySelectorAll('.pn'), function(p){ const t = p.querySelector('.pnt'); return t && /직급별 권한 설정/.test(t.textContent) })[0]
+    if(old){ old.id = 'tp-panel'; old.classList.add('tp'); tpDraw() }
+    return r
+  }
+  const _sv = savePermsToDb; savePermsToDb = async function(){
+    const r = await _sv.apply(this, arguments)
+    tpDraw()
+    if(typeof HM !== 'undefined') HM.formKey = ''
+    return r
+  }
+})()
 
 function setupRealtime(){
   sb.channel('tm-realtime')
