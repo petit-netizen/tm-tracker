@@ -706,6 +706,24 @@ a.hm-rd-a::after{content:' \2197';font-size:11px;color:var(--hm);font-weight:400
 .tp-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
 #tp-chg{font-size:12px;color:var(--t2);margin-right:auto}
 #tp-chg.on{color:var(--tw);font-weight:700}
+/* 부재 등록 · TM 알림 설정 */
+.nf-form{display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}
+.nf-f{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.nf-f.nf-wide{flex:1 1 220px}.nf-f.nf-wide input{width:100%}
+.nf-ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;cursor:pointer;padding-bottom:6px}
+.nf-msg{font-size:12px;min-height:18px;margin-top:6px;color:var(--t2)}
+.nf-msg.ok{color:var(--ts);font-weight:700}.nf-msg.bad{color:var(--td);font-weight:700}
+.nf-list{max-height:240px;overflow-y:auto;border-top:1px solid var(--b3)}
+.nf-row{display:flex;gap:10px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid var(--b3)}
+.nf-row .d{width:120px;flex-shrink:0;color:var(--t2)}.nf-row .r{margin-left:auto;color:var(--t2)}
+.nf-sched{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.nf-sched span{font-size:12px;padding:4px 10px;border-radius:4px;background:var(--bg2);color:var(--t1)}
+.nf-stat{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12px;color:var(--t2);margin-top:10px}
+.nf-stat b{color:var(--t1)}
+.nf-warn{font-size:12px;line-height:1.6;margin-top:10px;padding:9px 12px;border-radius:6px;background:var(--bgw);color:var(--tw)}
+.nf-log td{text-align:left !important;white-space:nowrap}.nf-log thead th{text-align:left !important;padding-left:4px}
+.bdg.nf-bad{background:var(--bgd);color:var(--td);font-weight:700}
+.bdg.nf-wait{background:var(--bgw);color:var(--tw)}
 </style>
 </head>
 <body>
@@ -10621,6 +10639,157 @@ function tpReset(){
     const r = await _sv.apply(this, arguments)
     tpDraw()
     if(typeof HM !== 'undefined') HM.formKey = ''
+    return r
+  }
+})()
+
+// ════════════════ 부재 등록 · TM 알림 설정 (hm_notify) ════════════════
+// 알림 발송 자체는 화면 밖의 별도 프로그램(notify/tm_notify.py + notify_schema.sql)이 맡고, 화면은 두 가지만 함
+//  1) 부재 등록: 구성원이 본인 부재일을 미리 넣음 → 그날은 TM 집계 대상일에서 빠지고(기존 '휴무'와 같은 방식: ma_quotas 할당 0) 알림도 가지 않음
+//     · 팀장 이상은 열람 범위 안의 구성원 것도 등록 · 취소 가능. 사유(reason)는 notify_schema.sql 적용 뒤부터 저장됨(적용 전에는 날짜만)
+//  2) 관리자: 알림 켜기/끄기 · 시작일 · 시험 수신 번호 (app_config 'notify_config'), 번호 없는 수신자 · 최근 발송 기록 확인
+//  함수 접두어 nf*, 상태 객체 NF
+const NF = { cfg:null, view:null, err:'', busy:false, noReason:false }
+const NF_REASONS = ['연차', '교육', '출장', '기타']
+const NF_KIND = { morning:'① 당일 대상처', miss1:'② 미수행 1차', miss2:'③ 미수행 2차', miss2_lead:'③ 미수행 2차(팀장)', daily:'④ 팀 일일 현황', week2:'⑤ 주 2회 미수행', week3:'⑥ 주 3회 이상' }
+const NF_ST = { ready:['대기', 'ct-n'], sent:['보냄', 'ct-y'], failed:['실패', 'nf-bad'], skipped:['번호 없음', 'nf-wait'] }
+function nfAdd(ds, n){ const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+function nfWho(){ const me = pvMe(), sc = isLeader() ? pvScopeMembers() : []; const out = pvIsMember(me) ? [me] : []; sc.forEach(function(m){ if(out.indexOf(m) < 0) out.push(m) }); return out }
+function nfCan(ma){ return nfWho().indexOf(ma) >= 0 }
+// 앞으로의 부재(오늘 포함): 할당 0으로 저장된 날
+function nfList(){
+  const today = pvToday(), who = nfWho()
+  return CACHE.quotas.filter(function(q){ return q.quota === 0 && q.quota_date >= today && who.indexOf(q.ma_name) >= 0 })
+    .sort(function(a, b){ return a.quota_date < b.quota_date ? -1 : a.quota_date > b.quota_date ? 1 : String(a.ma_name).localeCompare(String(b.ma_name), 'ko') })
+}
+function nfOpen(){
+  const who = nfWho(), today = pvToday(), me = pvMe()
+  if(!who.length){ alert('부재를 등록할 구성원이 없습니다.'); return }
+  const rows = nfList()
+  pvOverlay('<div class="mot">부재 등록</div><div class="mos">부재로 등록한 날은 TM 집계 대상일에서 빠지고, 그날 알림도 가지 않습니다. 주말 · 공휴일은 자동으로 건너뜁니다.</div>'
+    + '<div class="nf-form">'
+    + (who.length > 1 ? '<label class="nf-f"><span class="flbl">구성원</span><select id="nf-ma">' + who.map(function(m){ return '<option value="' + hmE(m) + '"' + (m === me ? ' selected' : '') + '>' + hmE(m) + (maTeam(m) ? ' · ' + hmE(teamName(maTeam(m))) : '') + '</option>' }).join('') + '</select></label>' : '<input type="hidden" id="nf-ma" value="' + hmE(who[0]) + '">')
+    + '<label class="nf-f"><span class="flbl">시작일</span><input type="date" id="nf-from" min="' + today + '" value="' + today + '" onchange="nfSync()"></label>'
+    + '<label class="nf-f"><span class="flbl">종료일</span><input type="date" id="nf-to" min="' + today + '" value="' + today + '"></label>'
+    + '<label class="nf-f"><span class="flbl">사유</span><select id="nf-reason">' + NF_REASONS.map(function(r){ return '<option>' + r + '</option>' }).join('') + '</select></label>'
+    + '<label class="nf-f nf-wide"><span class="flbl">메모 (선택)</span><input type="text" id="nf-note" maxlength="40" placeholder="예: 오전 반차 후 외근"></label>'
+    + '<button class="btn p" id="nf-save" onclick="nfSave()">등록</button></div>'
+    + '<div id="nf-msg" class="nf-msg" role="status"></div>'
+    + '<div class="fst" style="margin-top:14px">등록된 부재 (오늘 이후 ' + rows.length + '일)</div>'
+    + (rows.length ? '<div class="nf-list">' + rows.slice(0, 60).map(function(q){
+        return '<div class="nf-row"><span class="d">' + hmE(q.quota_date) + ' (' + ['일','월','화','수','목','금','토'][new Date(q.quota_date + 'T00:00:00').getDay()] + ')</span><b>' + hmE(q.ma_name) + '</b><span class="r">' + hmE(q.reason || '휴무') + '</span>'
+          + '<button class="btn s" aria-label="' + hmE(q.ma_name + ' ' + q.quota_date) + ' 부재 취소" data-ma="' + hmE(q.ma_name) + '" data-d="' + hmE(q.quota_date) + '" onclick="nfCancel(this.dataset.ma,this.dataset.d)">취소</button></div>' }).join('') + '</div>'
+      : '<div style="font-size:12px;color:var(--t2);padding:6px 0">등록된 부재가 없습니다.</div>')
+    + '<div class="fa"><button class="btn" onclick="document.getElementById(\'pv-ov\').remove()">닫기</button></div>', true)
+}
+function nfSync(){ const f = document.getElementById('nf-from'), t = document.getElementById('nf-to'); if(f && t && t.value < f.value) t.value = f.value }
+function nfMsg(t, bad){ const e = document.getElementById('nf-msg'); if(e){ e.textContent = t; e.className = 'nf-msg' + (bad ? ' bad' : t ? ' ok' : '') } }
+async function nfSave(){
+  if(NF.busy) return
+  const ma = hmVal('nf-ma'), from = hmVal('nf-from'), to = hmVal('nf-to'), today = pvToday()
+  const reason = [hmVal('nf-reason') || '기타', hmVal('nf-note')].filter(Boolean).join(' · ').slice(0, 60)
+  if(!nfCan(ma)){ nfMsg('이 구성원의 부재를 등록할 권한이 없습니다.', true); return }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)){ nfMsg('시작일과 종료일을 입력하세요.', true); return }
+  if(from < today){ nfMsg('지난 날짜는 등록할 수 없습니다.', true); return }
+  if(to < from){ nfMsg('종료일이 시작일보다 빠릅니다.', true); return }
+  const days = []
+  for(let d = from, i = 0; d <= to && i < 62; d = nfAdd(d, 1), i++) if(isWorkday(d)) days.push(d)
+  if(nfAdd(from, 61) < to){ nfMsg('한 번에 두 달까지만 등록할 수 있습니다.', true); return }
+  if(!days.length){ nfMsg('선택한 기간에 영업일이 없습니다. (주말 · 공휴일)', true); return }
+  NF.busy = true
+  try{
+    const mk = function(withReason){ return days.map(function(d){ const r = { ma_name: ma, quota_date: d, quota: 0 }; if(withReason){ r.reason = reason; r.reason_at = new Date().toISOString() } return r }) }
+    let res = NF.noReason ? { error: { message: 'reason' } } : await sb.from('ma_quotas').upsert(mk(true), { onConflict: 'ma_name,quota_date' }).select()
+    if(res.error && /reason/i.test(res.error.message || '')){   // 알림용 DB 준비 전: 사유 없이 날짜만 저장
+      NF.noReason = true
+      res = await sb.from('ma_quotas').upsert(mk(false), { onConflict: 'ma_name,quota_date' }).select()
+    }
+    if(res.error){ nfMsg('저장 실패: ' + res.error.message, true); return }
+    const saved = res.data || []
+    days.forEach(function(d){
+      const row = saved.find(function(x){ return x.ma_name === ma && x.quota_date === d }) || { ma_name: ma, quota_date: d, quota: 0, reason: NF.noReason ? null : reason }
+      const i = CACHE.quotas.findIndex(function(q){ return q.ma_name === ma && q.quota_date === d })
+      if(i >= 0) CACHE.quotas[i] = Object.assign({}, CACHE.quotas[i], row); else CACHE.quotas.push(row)
+    })
+  } finally { NF.busy = false }
+  nfOpen(); nfMsg(ma + ' · ' + days.length + '일 등록했습니다 (' + days[0] + (days.length > 1 ? ' ~ ' + days[days.length - 1] : '') + ').' + (NF.noReason ? ' 사유는 알림용 DB 준비 뒤부터 저장됩니다.' : ''))
+  nfAfter()
+}
+async function nfCancel(ma, d){
+  if(!nfCan(ma)){ alert('이 구성원의 부재를 취소할 권한이 없습니다.'); return }
+  if(!confirm(ma + ' · ' + d + ' 부재를 취소할까요?\n그날은 다시 TM 대상일이 됩니다.')) return
+  const res = await sb.from('ma_quotas').delete().eq('ma_name', ma).eq('quota_date', d)
+  if(res.error){ alert('취소 실패: ' + res.error.message); return }
+  CACHE.quotas = CACHE.quotas.filter(function(q){ return !(q.ma_name === ma && q.quota_date === d) })
+  nfOpen(); nfMsg(ma + ' · ' + d + ' 부재를 취소했습니다.')
+  nfAfter()
+}
+function nfAfter(){ if(typeof HM !== 'undefined') HM.formKey = ''; if(typeof reRenderActive === 'function') reRenderActive() }
+// 홈 머리말에 '부재 등록' 단추 (구성원 화면 · 수행 현황 모두)
+function nfBtn(sel){
+  const box = document.querySelector(sel); if(!box || box.querySelector('#nf-open')) return
+  const n = nfList().length
+  box.insertAdjacentHTML('beforeend', '<button type="button" class="hm-btn n sm" id="nf-open" onclick="nfOpen()">부재 등록' + (n ? ' · ' + n + '일' : '') + '</button>')
+}
+
+// ── 관리자: TM 알림 설정 (권한·승인 탭) ──
+async function nfLoad(){
+  NF.err = ''
+  const c = await sb.from('app_config').select('value').eq('key', 'notify_config').maybeSingle()
+  NF.cfg = (c.data && c.data.value && typeof c.data.value === 'object') ? c.data.value : {}
+  try{
+    const v = await sb.rpc('notify_admin_view')
+    if(v && v.error){ NF.view = null; NF.err = String(v.error.message || v.error) } else NF.view = v ? v.data : null
+  }catch(e){ NF.view = null; NF.err = String(e && e.message || e) }
+}
+function nfPanel(){
+  const el = document.getElementById('nf-panel'); if(!el) return
+  const c = NF.cfg || {}, v = NF.view, def = (typeof V2 !== 'undefined' && V2.start) || ''
+  let h = '<div class="pnt"><i class="ti ti-bell" style="font-size:15px"></i>TM 알림 설정 (카카오 알림톡)</div>'
+    + '<div class="tp-desc">발송은 서버의 알림 프로그램이 맡습니다. 여기서는 켜기/끄기와 시작일만 정합니다. 주말 · 공휴일 · 전사 휴무일 · 본인이 부재를 등록한 날 · 배정 대상처가 없는 구성원은 보내지 않습니다.</div>'
+    + '<div class="nf-sched"><span>09시 ① 당일 대상처</span><span>16시 ② 미수행(본인)</span><span>17시 ③ 미수행(본인 + 팀장)</span><span>18시 미수행 확정 · ④ 팀 현황 · ⑤ 주 2회(사업부장) · ⑥ 주 3회 이상(담당 + 사업부장)</span></div>'
+    + '<div class="nf-form" style="margin-top:12px">'
+    + '<label class="nf-ck"><input type="checkbox" id="nfc-on"' + (c.on === true ? ' checked' : '') + '> 알림 보내기</label>'
+    + '<label class="nf-f"><span class="flbl">시작일' + (def ? ' (비우면 2.0 시작일 ' + hmE(def) + ')' : '') + '</span><input type="date" id="nfc-start" value="' + hmE(c.start || '') + '"></label>'
+    + '<label class="nf-f"><span class="flbl">시험 수신 번호 (넣으면 모든 알림이 이 번호로만 감)</span><input type="tel" id="nfc-test" inputmode="tel" placeholder="비워 두면 실제 수신자에게 발송" value="' + hmE(c.test_to || '') + '" style="width:220px"></label>'
+    + '<button class="btn p" onclick="nfCfgSave()">설정 저장</button></div><div id="nfc-msg" class="nf-msg" role="status"></div>'
+  if(!v){
+    h += '<div class="nf-warn">알림용 DB 준비 전입니다 (notify_schema.sql 미적용). 설정은 저장되지만 발송 기록 · 번호 점검은 준비 뒤에 보입니다.' + (NF.err && !/notify_admin_view|PGRST202|does not exist|42883/i.test(NF.err) ? ' (' + hmE(NF.err) + ')' : '') + '</div>'
+  } else {
+    const np = v.no_phone || [], lg = v.log || [], wk = v.week_miss || []
+    h += '<div class="nf-stat"><span>현재: <b>' + (c.on === true ? '켜짐' : '꺼짐') + '</b></span><span>적용 시작일: <b>' + hmE(v.start || '미설정') + '</b></span><span>오늘(' + hmE(v.today || '') + '): <b>' + (v.workday ? '영업일' : '휴무일') + '</b></span><span>수신 대상 <b>' + (v.people || 0) + '</b>명 중 번호 없음 <b>' + np.length + '</b>명</span></div>'
+    if(np.length) h += '<div class="nf-warn"><b>휴대폰 번호가 없어 알림을 받지 못하는 사람 (' + np.length + ')</b> ' + np.slice(0, 80).map(function(p){ return hmE(p.name) + '(' + hmE(p.role) + (p.org ? ' · ' + hmE(p.org) : '') + ')' }).join(', ') + ' — 사용자 관리에서 휴대폰 번호를 입력하세요.</div>'
+    if(wk.length) h += '<div class="tp-desc" style="margin-top:8px">이번 주 확정 미수행: ' + wk.map(function(w){ return hmE(w.name) + ' ' + w.n + '회' }).join(' · ') + '</div>'
+    h += '<details class="tp-fix"' + (lg.length ? '' : ' open') + '><summary>최근 발송 기록 (' + lg.length + ')</summary>'
+      + (lg.length ? '<div class="tp-wrap"><table class="tp-tbl nf-log"><thead><tr><th>날짜</th><th>알림</th><th>수신자</th><th>번호 끝자리</th><th>결과</th><th>비고</th></tr></thead><tbody>'
+        + lg.map(function(l){ const s = NF_ST[l.status] || [l.status, 'ct-n']; return '<tr><td>' + hmE(l.day) + '</td><td>' + hmE(NF_KIND[l.kind] || l.kind) + '</td><td>' + hmE(l.to) + '</td><td>' + hmE(l.tail || '') + '</td><td><span class="bdg ' + s[1] + '">' + hmE(s[0]) + '</span></td><td>' + hmE(l.detail || '') + '</td></tr>' }).join('')
+        + '</tbody></table></div>' : '<div class="tp-desc">아직 발송 기록이 없습니다.</div>') + '</details>'
+  }
+  el.innerHTML = h
+}
+async function nfCfgSave(){
+  if(!isRealAdmin()){ alert('관리자만 저장할 수 있습니다.'); return }
+  const m = document.getElementById('nfc-msg'), say = function(t, bad){ if(m){ m.textContent = t; m.className = 'nf-msg' + (bad ? ' bad' : ' ok') } }
+  const on = !!(document.getElementById('nfc-on') || {}).checked, start = hmVal('nfc-start'), test = hmVal('nfc-test').replace(/[^0-9]/g, '')
+  if(start && !/^\d{4}-\d{2}-\d{2}$/.test(start)){ say('시작일 형식이 올바르지 않습니다.', true); return }
+  if(test && !/^01[016789]\d{7,8}$/.test(test)){ say('시험 수신 번호는 휴대폰 번호(010…)로 입력하세요.', true); return }
+  if(on && !test && !confirm('알림을 켭니다. 시작일' + (start ? '(' + start + ')' : '') + '부터 실제 수신자에게 알림톡이 발송됩니다.\n계속할까요?')) return
+  const value = { on: on, start: start, test_to: test, updated_by: pvMe(), updated_at: new Date().toISOString() }
+  const res = await sb.from('app_config').upsert({ key: 'notify_config', value: value }, { onConflict: 'key' }).select()
+  if(res.error){ say('저장 실패: ' + res.error.message, true); return }
+  if(!res.data || !res.data.length){ say('저장되지 않았습니다. (app_config 권한 확인 필요)', true); return }
+  NF.cfg = value; nfPanel()
+  const m2 = document.getElementById('nfc-msg'); if(m2){ m2.textContent = '저장했습니다. 다음 발송 시각부터 적용됩니다.'; m2.className = 'nf-msg ok' }
+}
+
+;(function(){
+  if(typeof hmDrawMe === 'function'){ const _m = hmDrawMe; hmDrawMe = function(){ const r = _m.apply(this, arguments); nfBtn('#hm-head .hm-chips'); return r } }
+  if(typeof hmDrawMgr === 'function'){ const _g = hmDrawMgr; hmDrawMgr = function(){ const r = _g.apply(this, arguments); nfBtn('#hm-mgr .hm-top .hm-chips'); return r } }
+  const _ra = renderAdminTab; renderAdminTab = function(){
+    const r = _ra.apply(this, arguments)
+    const el = document.getElementById('tab-admin'); if(!el || !isAdmin()) return r
+    if(!document.getElementById('nf-panel')){ const d = document.createElement('div'); d.className = 'pn tp'; d.id = 'nf-panel'; d.style.marginTop = '1rem'; d.innerHTML = '<div class="tp-desc">TM 알림 설정을 불러오는 중…</div>'; el.appendChild(d) }
+    nfLoad().then(nfPanel).catch(function(e){ NF.err = String(e && e.message || e); nfPanel() })
     return r
   }
 })()
