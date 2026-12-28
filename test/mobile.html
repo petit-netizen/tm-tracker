@@ -655,22 +655,22 @@ function renderLogs(){
   title.style.display = 'block'
   list.innerHTML = myLogs.map(function(l){
     const crCls = l.consult_result === '종결' ? '종결' : '추가상담'
-    const callPill = l.call_result ? '<span class="pill '+l.call_result+'">'+l.call_result+'</span>' : ''
+    const callPill = l.call_result ? '<span class="pill '+escHtml(l.call_result)+'">'+escHtml(l.call_result)+'</span>' : ''
     const crPill = l.consult_result
-      ? '<span class="pill '+crCls+'">'+(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>' : ''
-    const detailDiv = l.consult_detail ? '<div class="lcons">'+l.consult_detail+'</div>' : ''
-    const apDiv = l.action_plan ? '<div class="lap">→ '+l.action_plan+'</div>' : ''
-    const rcDiv = l.recontract_at ? '<div class="lmi">🔁 재계약 예정 <strong style="color:#BA7517">'+l.recontract_at+'</strong></div>' : ''
+      ? '<span class="pill '+crCls+'">'+escHtml(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>' : ''
+    const detailDiv = l.consult_detail ? '<div class="lcons">'+escHtml(l.consult_detail)+'</div>' : ''
+    const apDiv = l.action_plan ? '<div class="lap">→ '+escHtml(l.action_plan)+'</div>' : ''
+    const rcDiv = l.recontract_at ? '<div class="lmi">🔁 재계약 예정 <strong style="color:#BA7517">'+escHtml(l.recontract_at)+'</strong></div>' : ''
     return '<div class="lc '+crCls+'">'
-      + '<div class="lh"><span class="lco">'+(l.company||'—')+'</span>'
+      + '<div class="lh"><span class="lco">'+escHtml(l.company||'—')+'</span>'
       + '<div class="lb">'+callPill+' '+crPill
-      + '<button class="del-btn" onclick="delLog(\''+l.id+'\')">✕</button>'
+      + '<button class="del-btn" data-id="'+escHtml(l.id)+'" onclick="delLog(this.dataset.id)">✕</button>'
       + '</div></div>'
       + '<div class="lmg">'
-      + '<div class="lmi">거래업체 <strong>'+(l.current_partner||'—')+'</strong></div>'
+      + '<div class="lmi">거래업체 <strong>'+escHtml(l.current_partner||'—')+'</strong></div>'
       + (l.proposal_sent ? '<div class="lmi">제안서 <strong style="color:#16a34a">발송함</strong></div>' : '')
-      + '<div class="lmi">수수료율 <strong>'+(l.fee_rate||'—')+'</strong></div>'
-      + '<div class="lmi">연락처 <strong>'+(maskPhone(l.ceo_contact)||'—')+'</strong></div>'
+      + '<div class="lmi">수수료율 <strong>'+escHtml(l.fee_rate||'—')+'</strong></div>'
+      + '<div class="lmi">연락처 <strong>'+escHtml(maskPhone(l.ceo_contact)||'—')+'</strong></div>'
       + rcDiv
       + '</div>'
       + detailDiv + apDiv + '</div>'
@@ -796,7 +796,7 @@ function buildCompanyDatalist(){
   const dl = document.getElementById('m-company-list')
   if(!dl) return
   dl.innerHTML = DB_LIST.map(function(r){
-    return '<option value="'+r.name.replace(/"/g,'&quot;')+'">'+r.name+' ('+r.branches+'개점)'
+    return '<option value="'+escHtml(r.name)+'">'+escHtml(r.name)+' ('+escHtml(r.branches)+'개점)'
   }).join('')
 }
 
@@ -864,7 +864,7 @@ function renderFollowupsM(){
     const over = x.over>0
     const bg = over?'var(--bgd,#fdecea)':'var(--bgi,#e8f0fe)', col = over?'var(--td,#c0392b)':'var(--ti,#1a56b0)'
     const lbl = over?'지연 +'+x.over+'일':'D-'+x.dleft
-    return '<button onclick="pickCompany(\''+x.name.replace(/'/g,"\\'")+'\')" style="font-size:14px;padding:9px 14px;border-radius:99px;border:1px solid '+col+';background:'+bg+';color:'+col+';cursor:pointer">'
+    return '<button data-nm="'+escHtml(x.name)+'" onclick="pickCompany(this.dataset.nm)" style="font-size:14px;padding:9px 14px;border-radius:99px;border:1px solid '+col+';background:'+bg+';color:'+col+';cursor:pointer">'
       + escHtml(x.name)+' <b>'+lbl+'</b></button>'
   }).join('')
 }
@@ -895,10 +895,10 @@ function renderAssignedToday(){
     const stl = done ? 'text-decoration:line-through;opacity:.65;' : ''
     // 상담이력 배지 (내 기록 기준 건수 — 탭하면 서버에서 전체 이력 조회)
     const hcnt = myLogs.filter(function(l){ return l.company===r.name }).length
-    const hbadge = '<span onclick="event.stopPropagation();showCompanyHistory(\''+r.name.replace(/'/g,"\\'")+'\')" style="font-size:11px;font-weight:700;padding:1px 7px;margin-left:4px;border-radius:99px;background:#FEF3C7;color:#92400E">이력'+(hcnt||'')+'</span>'
-    return '<button onclick="pickCompany(\''+r.name.replace(/'/g,"\\'")+'\')" '
+    const hbadge = '<span data-nm="'+escHtml(r.name)+'" onclick="event.stopPropagation();showCompanyHistory(this.dataset.nm)" style="font-size:11px;font-weight:700;padding:1px 7px;margin-left:4px;border-radius:99px;background:#FEF3C7;color:#92400E">이력'+(hcnt||'')+'</span>'
+    return '<button data-nm="'+escHtml(r.name)+'" onclick="pickCompany(this.dataset.nm)" '
       + 'style="font-size:14px;padding:9px 14px;border-radius:99px;border:1px solid '+col+';background:'+bg+';color:'+col+';cursor:pointer;'+stl+'">'
-      + r.name + mark + hbadge + '</button>'
+      + escHtml(r.name) + mark + hbadge + '</button>'
   }).join('')
 }
 

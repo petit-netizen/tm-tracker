@@ -1976,6 +1976,17 @@ async function loadAll(){
 
     CACHE.logs = logsRes.data || []
     CACHE.logsFull = true   // 끝까지 읽음 (hm_ct 가 따로 읽지 않도록)
+    // 열람 범위 밖 기록: DB가 내용 대신 집계용 최소 항목(날짜 · 이름 · 업체 · 결과)만 내려 줌 → 수행 집계 · 연락 여부에만 쓰임
+    // (security_scope.sql 적용 전에는 함수가 없어 건너뜀. 적용 전에는 위에서 이미 전체가 내려옴)
+    try{
+      const lt = await sb.rpc('tm_logs_lite')
+      if(lt && !lt.error && Array.isArray(lt.data)){
+        const have = {}; CACHE.logs.forEach(function(l){ have[l.id] = 1 })
+        let add = 0
+        lt.data.forEach(function(l){ if(l && l.id != null && !have[l.id]){ CACHE.logs.push(Object.assign({ _lite: true }, l)); add++ } })
+        if(add) CACHE.logs.sort(function(a, b){ return a.log_date < b.log_date ? 1 : a.log_date > b.log_date ? -1 : 0 })
+      }
+    }catch(e){ console.warn('집계용 기록 불러오기 실패', e) }
     CACHE.quotas = quotasRes.data || []
     CACHE.db = allDb
     // phase 자동 계산: 10개↑=1차, 5~9=2차, 4개↓=3차 (DB에 저장된 값 우선)
@@ -2581,7 +2592,7 @@ function renderAllMaLogs(){
     if(carryover.length){
       h += '<div style="font-size:11px;background:var(--bgw);color:var(--tw);padding:6px 10px;border-radius:var(--r1);margin-bottom:8px">'
          + '⏩ 이월 미수행 <strong>'+carryover.length+'건</strong> 포함 — '
-         + carryover.map(r=>r.name+' ('+r._dueDate.slice(5)+' 미수행)').join(', ')
+         + carryover.map(r=>escHtml(r.name)+' ('+escHtml(r._dueDate.slice(5))+' 미수행)').join(', ')
          + '</div>'
     }
     h += '<div style="display:flex;flex-wrap:wrap;gap:6px">'
@@ -2592,11 +2603,11 @@ function renderAllMaLogs(){
       const tcol = done ? 'var(--ts)' : isCarry ? 'var(--tw)' : 'var(--ti)'
       // 기존 상담이력 건수 (클릭 시 이력 팝업 → 참고 후 TM 진행)
       const histCnt = CACHE.logs.filter(function(l){ return l.company===r.name }).length
-      const histBadge = histCnt ? ' <span onclick="event.stopPropagation();showTmHistory(\''+r.name.replace(/'/g,"\\'")+'\')" title="기존 상담이력 '+histCnt+'건 보기" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;background:#FEF3C7;color:#92400E;cursor:pointer">이력'+histCnt+'</span>' : ''
-      h += '<button onclick="setCompanyInForm(\''+r.name.replace(/'/g,"\'")+'\')"'
+      const histBadge = histCnt ? ' <span data-nm="'+escHtml(r.name)+'" onclick="event.stopPropagation();showTmHistory(this.dataset.nm)" title="기존 상담이력 '+histCnt+'건 보기" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;background:#FEF3C7;color:#92400E;cursor:pointer">이력'+histCnt+'</span>' : ''
+      h += '<button data-nm="'+escHtml(r.name)+'" onclick="setCompanyInForm(this.dataset.nm)"'
          + ' style="font-size:12px;padding:5px 12px;border-radius:99px;border:0.5px solid '+tcol+';background:'+col+';color:'+tcol+';cursor:pointer;'+(done?'text-decoration:line-through;opacity:0.5;':'')+';font-family:var(--font)'
          + (done?';text-decoration:line-through;opacity:.6':'')+'">'
-         + r.name+(done?' ✓':isCarry?' ↩':'')+histBadge+'</button>'
+         + escHtml(r.name)+(done?' ✓':isCarry?' ↩':'')+histBadge+'</button>'
     })
     h += '</div>'
     h += '<div style="font-size:11px;color:var(--t2);margin-top:6px">버튼을 클릭하면 고객사명이 자동으로 입력됩니다.</div>'
@@ -2630,17 +2641,17 @@ function renderAllMaLogs(){
   } else {
     todayLogs.forEach(function(l){
       const crCls=l.consult_result==='종결'?'종결':'추가상담'
-      const callPill=l.call_result?'<span class="pill '+l.call_result+'">'+l.call_result+'</span>':''
-      const crPill=l.consult_result?'<span class="pill '+crCls+'" title="클릭하면 상담결과를 변경합니다" style="cursor:pointer" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">'+(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>':'<span class="pill 추가상담" title="클릭하면 상담결과를 지정합니다" style="cursor:pointer;opacity:.55" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">결과지정</span>'
-      const detail=l.consult_detail?'<div class="lcons">'+l.consult_detail+'</div>':''
-      const ap=l.action_plan?'<div class="lap">→ '+l.action_plan+'</div>':''
-      h+='<div class="lc '+crCls+'"><div class="lh"><span class="lco">'+(l.company||'—')+'</span>'
+      const callPill=l.call_result?'<span class="pill '+escHtml(l.call_result)+'">'+escHtml(l.call_result)+'</span>':''
+      const crPill=l.consult_result?'<span class="pill '+crCls+'" title="클릭하면 상담결과를 변경합니다" style="cursor:pointer" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">'+escHtml(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>':'<span class="pill 추가상담" title="클릭하면 상담결과를 지정합니다" style="cursor:pointer;opacity:.55" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">결과지정</span>'
+      const detail=l.consult_detail?'<div class="lcons">'+escHtml(l.consult_detail)+'</div>':''
+      const ap=l.action_plan?'<div class="lap">→ '+escHtml(l.action_plan)+'</div>':''
+      h+='<div class="lc '+crCls+'"><div class="lh"><span class="lco">'+escHtml(l.company||'—')+'</span>'
         +'<div class="lb">'+callPill+' '+crPill
         +'<button onclick="openEditLog(&apos;'+l.id+'&apos;)" style="font-size:11px;padding:2px 9px;border-radius:99px;border:0.5px solid var(--b2);background:transparent;color:var(--t2);cursor:pointer;font-family:var(--font);font-weight:500">수정</button>'
         +'<button onclick="delLogAll(&apos;'+l.id+'&apos;)" style="font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--td);background:transparent;color:var(--td);cursor:pointer;font-family:var(--font);font-weight:500">기록 삭제</button></div></div>'
-        +'<div class="lmg"><div class="lmi">거래업체 <strong>'+(l.current_partner||'—')+'</strong></div>'
-        +'<div class="lmi">수수료율 <strong>'+(l.fee_rate||'—')+'</strong></div>'
-        +'<div class="lmi">연락처 <strong>'+(maskPhone(l.ceo_contact)||'—')+'</strong></div></div>'
+        +'<div class="lmg"><div class="lmi">거래업체 <strong>'+escHtml(l.current_partner||'—')+'</strong></div>'
+        +'<div class="lmi">수수료율 <strong>'+escHtml(l.fee_rate||'—')+'</strong></div>'
+        +'<div class="lmi">연락처 <strong>'+escHtml(maskPhone(l.ceo_contact)||'—')+'</strong></div></div>'
         +detail+ap+'</div>'
     })
   }
@@ -2719,24 +2730,24 @@ function openEditLog(id){
   }).join('')
   const html = '<div id="edit-log-overlay" onclick="if(event.target===this)closeEditLog()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center">'
     + '<div style="background:var(--bg1);border-radius:var(--r2);padding:1.5rem;width:min(520px,94vw);max-height:90vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)">'
-    + '<div style="font-size:15px;font-weight:600;margin-bottom:1rem">TM 기록 수정<span style="font-size:12px;font-weight:400;color:var(--t2);margin-left:8px">'+r.company+'</span></div>'
+    + '<div style="font-size:15px;font-weight:600;margin-bottom:1rem">TM 기록 수정<span style="font-size:12px;font-weight:400;color:var(--t2);margin-left:8px">'+escHtml(r.company)+'</span></div>'
     + '<div style="display:grid;gap:10px">'
     + '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">현거래업체</label>'
-    +   '<input id="el-cp" value="'+(r.current_partner||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
+    +   '<input id="el-cp" value="'+escHtml(r.current_partner||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
     +   '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">수수료율</label>'
-    +     '<input id="el-fr" value="'+(r.fee_rate||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
+    +     '<input id="el-fr" value="'+escHtml(r.fee_rate||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
     +   '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">연락처</label>'
-    +     '<input id="el-ct" value="'+(r.ceo_contact||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
+    +     '<input id="el-ct" value="'+escHtml(r.ceo_contact||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
     + '</div>'
     + '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">통화결과 <span style="color:var(--td)">*</span></label>'
     +   '<select id="el-cr" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)">'+callOpts+'</select></div>'
     + '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">상담내역 요약 <span style="color:var(--td)">*</span></label>'
-    +   '<textarea id="el-cd" rows="4" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1);resize:vertical">'+(r.consult_detail||'')+'</textarea></div>'
+    +   '<textarea id="el-cd" rows="4" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1);resize:vertical">'+escHtml(r.consult_detail||'')+'</textarea></div>'
     + '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">상담결과</label>'
     +   '<select id="el-rs" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)">'+crOpts+'</select></div>'
     + '<div><label style="font-size:11px;color:var(--t2);display:block;margin-bottom:3px">액션플랜</label>'
-    +   '<input id="el-ap" value="'+(r.action_plan||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
+    +   '<input id="el-ap" value="'+escHtml(r.action_plan||'')+'" style="width:100%;font-size:13px;padding:8px 10px;border:0.5px solid var(--b2);border-radius:var(--r1);background:var(--bg1);color:var(--t1)"></div>'
     + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:1rem;justify-content:flex-end">'
     +   '<button onclick="closeEditLog()" style="padding:8px 16px;border-radius:var(--r1);border:0.5px solid var(--b2);background:transparent;color:var(--t2);cursor:pointer;font-family:var(--font)">취소</button>'
@@ -3156,7 +3167,7 @@ function showTmHistory(company){
   let html = '<div id="tm-hist-overlay" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9100;display:flex;align-items:center;justify-content:center">'
     + '<div style="background:var(--bg1);border-radius:var(--r2);padding:1.5rem;width:min(600px,95vw);max-height:85vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)">'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem">'
-    + '<span style="font-size:15px;font-weight:600">'+company+' — TM 이력</span>'
+    + '<span style="font-size:15px;font-weight:600">'+escHtml(company)+' — TM 이력</span>'
     + '<span style="font-size:12px;color:var(--t2)">총 '+sorted.length+'건</span>'
     + '<button onclick="document.getElementById(\'tm-hist-overlay\').remove()" style="margin-left:auto;background:none;border:none;font-size:18px;cursor:pointer;color:var(--t2)">✕</button>'
     + '</div>'
@@ -3167,13 +3178,13 @@ function showTmHistory(company){
     html += '<div style="border:0.5px solid var(--b2);border-radius:var(--r1);padding:12px;margin-bottom:8px">'
       + '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">'
       + '<span style="font-size:11px;font-weight:600;background:var(--bgi);color:var(--ti);padding:2px 8px;border-radius:99px">'+seq+'차 TM</span>'
-      + '<span style="font-size:12px;color:var(--t2)">'+l.log_date+'</span>'
-      + '<span style="font-size:12px;font-weight:500">'+l.ma_name+'</span>'
-      + '<span class="pill '+(l.call_result||'')+'">'+( l.call_result||'—')+'</span>'
-      + (l.consult_result ? '<span class="'+crCls+'">'+l.consult_result+'</span>' : '')
+      + '<span style="font-size:12px;color:var(--t2)">'+escHtml(l.log_date)+'</span>'
+      + '<span style="font-size:12px;font-weight:500">'+escHtml(l.ma_name)+'</span>'
+      + '<span class="pill '+escHtml(l.call_result||'')+'">'+escHtml(l.call_result||'—')+'</span>'
+      + (l.consult_result ? '<span class="'+crCls+'">'+escHtml(l.consult_result)+'</span>' : '')
       + '</div>'
-      + (l.consult_detail ? '<div style="font-size:12px;color:var(--t1);line-height:1.6;white-space:pre-wrap">'+l.consult_detail+'</div>' : '')
-      + (l.action_plan ? '<div style="font-size:11px;color:var(--ti);margin-top:4px">→ '+l.action_plan+'</div>' : '')
+      + (l.consult_detail ? '<div style="font-size:12px;color:var(--t1);line-height:1.6;white-space:pre-wrap">'+escHtml(l.consult_detail)+'</div>' : '')
+      + (l.action_plan ? '<div style="font-size:11px;color:var(--ti);margin-top:4px">→ '+escHtml(l.action_plan)+'</div>' : '')
       + '</div>'
   })
 
@@ -3259,7 +3270,7 @@ function _cardAssignedHtml(assigned, m, logs){
     const done = performed.has(r.name)
     const ds = done ? 'text-decoration:line-through;opacity:0.38;color:var(--t2)' : ''
     const pfx = r.assign2===m ? '[2차] ' : ''
-    return '<div class="ai '+(r.assign2===m?'r2':'')+'" style="'+ds+'">'+pfx+'<i class="ti ti-building" style="font-size:11px"></i> '+r.name+'</div>'
+    return '<div class="ai '+(r.assign2===m?'r2':'')+'" style="'+ds+'">'+pfx+'<i class="ti ti-building" style="font-size:11px"></i> '+escHtml(r.name)+'</div>'
   }).join('')
   return '<div style="margin-top:6px">'+rows+more+'</div>'
 }
@@ -3397,7 +3408,7 @@ function resolveRowTeamId(l){
   }
   return null
 }
-function hlText(t,kw){if(!kw||!t)return t||'';const e=kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return t.replace(new RegExp(e,'gi'),m=>`<span class="hl">${m}</span>`)}
+function hlText(t,kw){const s=escHtml(t||'');if(!kw||!t)return s;const e=escHtml(kw).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return s.replace(new RegExp(e,'gi'),m=>`<span class="hl">${m}</span>`)}   // 먼저 이스케이프한 뒤 강조
 
 // TM 내역 열람 범위: 구성원=본인, 리더=본인 팀, 사업부장=본인 사업부, 그 외 직책=전체
 function canViewTM(r){
@@ -3452,8 +3463,8 @@ function renderTMLog(){
     return m + suffix
   }
   const _maList = Array.from(_maSet).sort(function(a,b){ return a.localeCompare(b,'ko') })
-  const maOptions = _maList.map(function(m){ return '<option value="'+m+'"'+_sel(vMa,m)+'>'+escHtml(_maLabel(m))+'</option>' }).join('')
-  const teamOptions = _tmTeams.map(function(t){ return '<option value="'+t.id+'"'+_sel(vTeam,t.id)+'>'+escHtml(t.name)+'</option>' }).join('')
+  const maOptions = _maList.map(function(m){ return '<option value="'+escHtml(m)+'"'+_sel(vMa,m)+'>'+escHtml(_maLabel(m))+'</option>' }).join('')
+  const teamOptions = _tmTeams.map(function(t){ return '<option value="'+escHtml(t.id)+'"'+_sel(vTeam,t.id)+'>'+escHtml(t.name)+'</option>' }).join('')
   h += '<div class="fr"><div class="sb" style="display:flex;align-items:center;gap:0;padding-left:0">'
     + '<select id="tl-field" onchange="renderTMResults()" style="border:none;border-right:0.5px solid var(--b2);background:transparent;font-size:11px;color:var(--t2);padding:0 8px;cursor:pointer;flex-shrink:0;height:34px;border-radius:0">'
     +   '<option value="">전체</option><option value="company"'+_sel(vField,'company')+'>고객사명</option><option value="ma"'+_sel(vField,'ma')+'>MA</option><option value="partner"'+_sel(vField,'partner')+'>현거래업체</option><option value="detail"'+_sel(vField,'detail')+'>상담내역</option><option value="action"'+_sel(vField,'action')+'>액션플랜</option></select>'
@@ -3508,16 +3519,16 @@ function renderTMResults(){
   else{
     h+=`<div class="tlw"><table class="tlt"><thead><tr><th style="width:42px">날짜</th><th style="width:28px">팀</th><th style="width:40px">MA</th><th style="width:78px">고객사명</th><th style="width:64px">현거래</th><th style="width:38px">수료율</th><th style="width:70px">연락처</th><th style="width:40px">통화</th><th style="min-width:160px">상담내역</th><th style="width:48px">결과</th><th style="width:44px">제안서</th><th style="min-width:130px">액션플랜</th><th style="min-width:140px">피드백</th><th style="width:64px"></th></tr></thead><tbody>`
     fil.forEach(r=>{
-      const hf=kw?(v)=>hlText(v,kw):(v)=>v||'—'
+      const hf=kw?(v)=>hlText(v,kw):(v)=>escHtml(v||'—')
       const crCls=r.consult_result==='종결'?'pill 종결':'pill 추가상담',crL=r.consult_result==='추가상담'?'추가상담':r.consult_result||'—'
       h+=`<tr>
         <td style="color:var(--t2);font-size:11px">${(r.log_date||'').slice(5)}</td>
-        <td>${r.team}</td>
+        <td>${escHtml(r.team)}</td>
         <td style="font-weight:500">${hf(r.ma_name)}</td>
         <td style="font-weight:500">${hf(r.company)}</td>
         <td>${hf(r.current_partner)||'—'}</td>
         <td>${hf(r.fee_rate)||'—'}</td>
-        <td style="color:var(--t2)">${maskPhone(r.ceo_contact)||'—'}</td>
+        <td style="color:var(--t2)">${escHtml(maskPhone(r.ceo_contact)||'—')}</td>
         <td>${logFieldSelect(r,'call_result',['응답','부재','거절','문자','콜백요청','담당자변경','제외요청'])}</td>
         <td style="min-width:160px;max-width:200px;white-space:pre-wrap;word-break:break-all;line-height:1.5">
 ${(r.tm_seq && r.tm_seq > 1) ? `<span style="font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:var(--bgi);color:var(--ti);margin-right:3px;white-space:nowrap">${r.tm_seq}차</span>` : r.tm_seq===1 ? `<span style="font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:var(--bg2);color:var(--t2);margin-right:3px;white-space:nowrap">1차</span>` : ''}${r.recontract_at ? `<span style="font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:#FCEEE0;color:#BA7517;margin-right:3px;white-space:nowrap">🔁재계약 ${escHtml(r.recontract_at)}</span>` : ''}${hf(r.consult_detail)||'—'}
@@ -3541,7 +3552,7 @@ ${(r.tm_seq && r.tm_seq > 1) ? `<span style="font-size:9px;font-weight:700;paddi
       <td style="white-space:nowrap">
         ${r.is_edited ? `<span style="font-size:9px;color:var(--tw);margin-right:4px" title="수정: ${(r.updated_at||'').slice(0,10)}${r.edited_by?' · '+escHtml(r.edited_by)+(r.edited_by_role?' ('+escHtml(roleLabelKo(r.edited_by_role))+')':''):''}">✏ 수정됨${(r.edited_by && r.edited_by!==r.ma_name)?'('+escHtml(r.edited_by)+')':''}</span>` : ''}
         <button onclick="openEditLog('${r.id}')" style="font-size:11px;padding:2px 8px;border-radius:99px;border:0.5px solid var(--b2);background:transparent;color:var(--t2);cursor:pointer;font-family:var(--font);margin-right:3px">수정</button>
-        <button onclick="deleteTmLog('${r.id}','${r.ma_name}')" style="font-size:11px;padding:2px 8px;border-radius:99px;border:0.5px solid var(--td);background:transparent;color:var(--td);cursor:pointer;font-family:var(--font)">기록 삭제</button>
+        <button data-id="${escHtml(r.id)}" data-ma="${escHtml(r.ma_name)}" onclick="deleteTmLog(this.dataset.id,this.dataset.ma)" style="font-size:11px;padding:2px 8px;border-radius:99px;border:0.5px solid var(--td);background:transparent;color:var(--td);cursor:pointer;font-family:var(--font)">기록 삭제</button>
       </td>
       </tr>`
     })
@@ -4002,7 +4013,7 @@ function refreshDBTable(){
     const stL=r.assign2?'2차할당':r.assign1?'1차할당':'미할당'
     return `<tr style="${rowStyle}">`
       + `<td title="${escHtml(r.brand_name||'')}" style="font-size:11px;color:var(--t2);max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.brand_name?escHtml(r.brand_name):'<span style="color:var(--t3)">—</span>'}</td>`
-      + `<td title="${r.name}" style="font-weight:500">${isAdmin()
+      + `<td title="${escHtml(r.name)}" style="font-weight:500">${isAdmin()
           ? `<span style="cursor:pointer;border-bottom:1px dashed var(--b2)" onclick="renameCompany(${r.id})" title="클릭하여 영업표지 수정">${escHtml(r.name)}</span>`
           : escHtml(r.name)}${doneBadge}${histBadge}</td>`
       + `<td>${isLeader()
@@ -5578,7 +5589,7 @@ function openModal(ma,team){
     const chipHtml = function(r){
       const is2 = r.assign2===ma
       const done = CACHE.logs.some(function(l){return l.company===r.name})
-      return `<span style="${done?'text-decoration:line-through;opacity:0.45;':''}font-size:11px;padding:2px 7px;border-radius:99px;background:${is2?'var(--bgi)':'var(--bgs)'};color:${is2?'var(--ti)':'var(--ts)'}">${is2?'[2차] ':''}${r.name}(${r.branches})</span>`
+      return `<span style="${done?'text-decoration:line-through;opacity:0.45;':''}font-size:11px;padding:2px 7px;border-radius:99px;background:${is2?'var(--bgi)':'var(--bgs)'};color:${is2?'var(--ti)':'var(--ts)'}">${is2?'[2차] ':''}${escHtml(r.name)}(${escHtml(r.branches)})</span>`
     }
     h += `<div style="background:var(--bg2);border-radius:var(--r1);padding:9px 12px;margin-bottom:12px">
       <div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="window.ASSIGN_OPEN=${!_open};setMQModal(${q})">
@@ -5657,19 +5668,19 @@ function renderEL(logs){
   let h=`<div style="border-top:0.5px solid var(--b3);margin:.75rem 0;padding-top:.75rem"><div style="font-size:12px;color:var(--t2);margin-bottom:8px">기록된 TM (${logs.length}건)</div>`
   logs.forEach(function(l,i){
     const crCls=l.consult_result==='종결'?'종결':'추가상담'
-    const callBadge = l.call_result ? '<span class="pill '+l.call_result+'">'+l.call_result+'</span>' : ''
-    const crBadge = l.consult_result ? '<span class="pill '+crCls+'" title="클릭하면 상담결과를 변경합니다" style="cursor:pointer" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">'+(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>' : '<span class="pill 추가상담" title="클릭하면 상담결과를 지정합니다" style="cursor:pointer;opacity:.55" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">결과지정</span>'
-    const consultDiv = l.consult_detail ? '<div class="lcons">'+l.consult_detail+'</div>' : ''
-    const actionDiv = l.action_plan ? '<div class="lap">→ '+l.action_plan+'</div>' : ''
+    const callBadge = l.call_result ? '<span class="pill '+escHtml(l.call_result)+'">'+escHtml(l.call_result)+'</span>' : ''
+    const crBadge = l.consult_result ? '<span class="pill '+crCls+'" title="클릭하면 상담결과를 변경합니다" style="cursor:pointer" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">'+escHtml(l.consult_result==='추가상담'?'추가상담':l.consult_result)+'</span>' : '<span class="pill 추가상담" title="클릭하면 상담결과를 지정합니다" style="cursor:pointer;opacity:.55" onclick="quickChangeResult(&apos;'+l.id+'&apos;,event)">결과지정</span>'
+    const consultDiv = l.consult_detail ? '<div class="lcons">'+escHtml(l.consult_detail)+'</div>' : ''
+    const actionDiv = l.action_plan ? '<div class="lap">→ '+escHtml(l.action_plan)+'</div>' : ''
     h+='<div class="lc '+crCls+'">'
-      +'<div class="lh"><span class="lco">'+(l.company||'—')+'</span>'
+      +'<div class="lh"><span class="lco">'+escHtml(l.company||'—')+'</span>'
       +'<div class="lb">'+callBadge+' '+crBadge
       +'<button onclick="openEditLog(&apos;'+l.id+'&apos;)" style="font-size:11px;padding:2px 9px;border-radius:99px;border:0.5px solid var(--b2);background:transparent;color:var(--t2);cursor:pointer;font-family:var(--font);font-weight:500">수정</button>'
       +'<button onclick="delLog(&apos;'+l.id+'&apos;)" style="font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--td);background:transparent;color:var(--td);cursor:pointer;font-family:var(--font);font-weight:500">기록 삭제</button></div></div>'
       +'<div class="lmg">'
-      +'<div class="lmi">거래업체 <strong>'+(l.current_partner||'—')+'</strong></div>'
-      +'<div class="lmi">수수료율 <strong>'+(l.fee_rate||'—')+'</strong></div>'
-      +'<div class="lmi">연락처 <strong>'+(maskPhone(l.ceo_contact)||'—')+'</strong></div>'
+      +'<div class="lmi">거래업체 <strong>'+escHtml(l.current_partner||'—')+'</strong></div>'
+      +'<div class="lmi">수수료율 <strong>'+escHtml(l.fee_rate||'—')+'</strong></div>'
+      +'<div class="lmi">연락처 <strong>'+escHtml(maskPhone(l.ceo_contact)||'—')+'</strong></div>'
       +'</div>'+consultDiv+actionDiv+'</div>'
   })
   h+=`</div>`;el.innerHTML=h
@@ -6167,8 +6178,8 @@ function openHandover(fromMA, team){
       h+=`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:0.5px solid var(--b3)">
         <input type="checkbox" id="hv-log-${l.id}" checked style="width:14px;height:14px;flex-shrink:0">
         <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:500">${l.company}</div>
-          <div style="font-size:11px;color:var(--t2)">${l.log_date} · ${l.consult_detail?.slice(0,40)||''}${(l.consult_detail?.length||0)>40?'...':''}</div>
+          <div style="font-size:12px;font-weight:500">${escHtml(l.company)}</div>
+          <div style="font-size:11px;color:var(--t2)">${escHtml(l.log_date)} · ${escHtml(l.consult_detail?.slice(0,40)||'')}${(l.consult_detail?.length||0)>40?'...':''}</div>
         </div>
       </div>`
     })
@@ -6185,7 +6196,7 @@ function openHandover(fromMA, team){
       <label for="hv-db-all" style="font-size:12px;color:var(--t2)">전체 DB 담당자 변경</label>
     </div>`
     dbAssigned.slice(0,5).forEach(r=>{
-      h+=`<div style="font-size:12px;color:var(--t2);padding:2px 0">${r.name} (${r.branches}개점) · ${r.assign1===fromMA?'1차':'2차'} 담당</div>`
+      h+=`<div style="font-size:12px;color:var(--t2);padding:2px 0">${escHtml(r.name)} (${escHtml(r.branches)}개점) · ${r.assign1===fromMA?'1차':'2차'} 담당</div>`
     })
     if(dbAssigned.length>5) h+=`<div style="font-size:11px;color:var(--t2)">+${dbAssigned.length-5}건 더</div>`
     h+=`</div>`
@@ -6491,6 +6502,13 @@ function pvDone(ma, ym){
 }
 function pvCanViewVisit(v){ return v.ma_name === pvMe() || pvScopeMembers().indexOf(v.ma_name) >= 0 }
 
+// 협력사 목록: 총매입액 · 대표 MA 매입액을 직급에 따라 DB가 가려 주는 partner_view 를 읽음 (DB 규칙 적용 전이면 예전처럼 표를 직접 읽음)
+async function pvFetchPartners(){
+  let v = null
+  try{ v = await pvFetch('partner_view', 'partner_code'); if(v && v.length) return v }catch(e){ v = null }
+  // 보기가 비어 있거나 없을 때만 원본 표를 읽음. DB 규칙 적용 뒤에는 원본 표의 금액 칸을 못 읽으므로, 그때는 빈 보기 결과를 그대로 사용
+  try{ return await pvFetch('partner_db', 'partner_code') }catch(e){ if(v) return v; throw e }
+}
 async function pvFetch(table, orderCol){
   let out = [], from = 0
   for(;;){
@@ -6508,12 +6526,12 @@ async function pvLoad(force){
   PV.loading = true
   try{
     const res = await Promise.all([
-      (PV.rows.length && !force) ? Promise.resolve(PV.rows) : pvFetch('partner_db', 'partner_code'),
+      (PV.rows.length && !force) ? Promise.resolve(PV.rows) : pvFetchPartners(),
       pvFetch('partner_picks', 'id'),
       pvFetch('partner_visits', 'id')
     ])
     PV.rows = res[0]; PV.picks = res[1]; PV.visits = res[2]
-    PV.rows.sort(function(a, b){ return (b.total_purchase||0) - (a.total_purchase||0) || (a.partner_code < b.partner_code ? -1 : 1) })
+    PV.rows.sort(function(a, b){ return (b.total_purchase||0) - (a.total_purchase||0) || ((a.purchase_rank||0) - (b.purchase_rank||0)) || (a.partner_code < b.partner_code ? -1 : 1) })   // 금액이 가려진 직급은 DB가 준 순위로 정렬
     PV.loaded = true; PV.err = ''; PV.at = Date.now()
   }catch(e){ PV.err = String(e && e.message || e); throw e }
   finally{ PV.loading = false }
@@ -8019,7 +8037,7 @@ function hmDrawTrend3(){
   const indRows = T.inds.map(function(x){
     const w = Math.round(Math.abs(x.mom || 0) / mxm * 50), neg = (x.mom || 0) < 0
     const names = function(a){ return (a || []).slice(0, 2).map(function(o){ return hmE(o.k) }).join(' · ') }
-    return '<button type="button" class="hm-t3ind" onclick="hmT3Ind(\'' + hmE(x.industry).replace(/'/g, '') + '\')" title="이 업종의 뜨는 브랜드 보기">'
+    return '<button type="button" class="hm-t3ind" data-ind="' + hmE(x.industry) + '" onclick="hmT3Ind(this.dataset.ind)" title="이 업종의 뜨는 브랜드 보기">'
       + '<span class="hm-el" style="flex:0 0 96px;font-weight:700;text-align:left">' + hmE(x.industry) + '</span>'
       + '<span class="hm-t3bar"><i style="' + (neg ? 'right:50%;background:var(--hrf)' : 'left:50%;background:var(--hgf)') + ';width:' + w + '%"></i></span>'
       + '<span style="flex:0 0 64px;text-align:right">' + hmT3Pct(x.mom, true) + '</span><span style="flex:0 0 78px;text-align:right" class="hm-t3m">전년 ' + (x.yoy == null ? '–' : (x.yoy >= 0 ? '+' : '') + Math.round(x.yoy) + '%') + '</span>'
